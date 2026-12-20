@@ -780,7 +780,7 @@ export default function App() {
       <header className="sticky top-3 z-30 mx-auto max-w-[1440px] px-4 sm:px-6">
         <div className="glass-pill glass-refract flex items-center justify-between gap-2.5 px-4 py-2.5 sm:px-5">
           {/* Brand + Active Semester Trigger */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setActiveTab('dashboard')}
@@ -793,14 +793,14 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveTab('dashboard')}
-                className="block text-left text-sm font-extrabold tracking-tight text-[var(--text-primary)]"
+                className="block whitespace-nowrap text-left text-sm font-extrabold tracking-tight text-[var(--text-primary)]"
               >
                 Sổ học tập
               </button>
               <button
                 type="button"
                 onClick={() => setSemesterOpen(true)}
-                className="block max-w-[180px] truncate text-left text-xs font-medium text-[var(--text-muted)] hover:text-blue-700 dark:hover:text-sky-300"
+                className="block max-w-[140px] truncate text-left text-xs font-medium text-[var(--text-muted)] hover:text-blue-700 2xl:max-w-[180px] dark:hover:text-sky-300"
                 title="Quản lý & Đóng gói học kỳ"
               >
                 {displayedSemesterLabel}
@@ -811,7 +811,7 @@ export default function App() {
           {/* Desktop Center Navigation Pills */}
           <nav
             aria-label="Điều hướng chính"
-            className="glass-rail hidden items-center gap-1 lg:flex"
+            className="glass-rail hidden shrink-0 items-center gap-0.5 xl:flex"
           >
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -843,11 +843,11 @@ export default function App() {
           </nav>
 
           {/* Right Quick Actions */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="btn-liquid-glass hidden !px-2.5 !py-1.5 !text-xs xl:inline-flex"
+              className="btn-liquid-glass hidden shrink-0 whitespace-nowrap !px-2.5 !py-1.5 !text-xs 2xl:inline-flex"
               title="Tìm kiếm nhanh (Ctrl+K)"
             >
               <Command size={13} />
@@ -859,13 +859,13 @@ export default function App() {
             <button
               type="button"
               onClick={() => setSemesterOpen(true)}
-              className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
+              className="btn-liquid-glass shrink-0 whitespace-nowrap !px-2.5 !py-1.5 !text-xs"
               title="Đóng gói học kỳ hiện tại & bắt đầu kỳ mới"
             >
               <Archive size={14} />
               <span className="hidden md:inline">Học kỳ</span>
               {state.archivedSemesters.length > 0 && (
-                <span className="rounded-full bg-blue-500/16 px-1.5 py-0.5 text-xs font-extrabold text-blue-900 dark:text-sky-200">
+                <span className="rounded-full bg-blue-500/16 px-1.5 py-0.5 text-xs font-extrabold leading-none text-blue-900 dark:text-sky-200">
                   {state.archivedSemesters.length}
                 </span>
               )}
@@ -874,16 +874,16 @@ export default function App() {
             <button
               type="button"
               onClick={() => setSyncOpen(true)}
-              className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
-              title="Đồng bộ Google Sheet & Sao lưu JSON"
+              className="btn-liquid-glass shrink-0 whitespace-nowrap !px-2.5 !py-1.5 !text-xs"
+              title="Đồng bộ Google Calendar, Sheet & Sao lưu JSON"
             >
               <span
-                className={`h-2 w-2 rounded-full ${
+                className={`h-2 w-2 shrink-0 rounded-full ${
                   state.sync.appsScriptUrl ? 'bg-emerald-600' : 'bg-amber-600'
                 }`}
               />
               <Cloud size={14} />
-              <span className="hidden xl:inline">Đồng bộ</span>
+              <span className="hidden 2xl:inline">Đồng bộ</span>
             </button>
 
             <button
@@ -894,7 +894,7 @@ export default function App() {
                   theme: prev.theme === 'light' ? 'dark' : 'light',
                 }))
               }
-              className="btn-liquid-glass !h-9 !w-9 !p-0"
+              className="btn-liquid-glass shrink-0 !h-9 !w-9 !p-0"
               aria-label="Chuyển chế độ Sáng/Tối"
               title={
                 state.theme === 'light'
@@ -909,7 +909,7 @@ export default function App() {
               type="button"
               onClick={() => handleNewLesson()}
               disabled={isArchivePreview}
-              className="btn-liquid-primary !px-3.5 !py-2 !text-xs disabled:opacity-50"
+              className="btn-liquid-primary shrink-0 whitespace-nowrap !px-3.5 !py-2 !text-xs disabled:opacity-50"
             >
               <Plus size={15} />
               <span className="hidden sm:inline">Thêm bài</span>
@@ -918,7 +918,7 @@ export default function App() {
         </div>
 
         {/* Mobile / Tablet Nav Tabs */}
-        <nav className="glass-pill mt-2.5 flex items-center justify-between gap-1 p-1 lg:hidden">
+        <nav className="glass-pill mt-2.5 flex items-center justify-between gap-1 p-1 xl:hidden">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
