@@ -146,6 +146,7 @@ export interface SyncConfig {
   sheetUrl: string;
   autoSync: boolean;
   lastSyncedAt: string | null;
+  lastCalendarSyncedAt?: string | null;
 }
 
 export interface AppState {

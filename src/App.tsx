@@ -32,6 +32,11 @@ import type {
 import { buildArchiveFromState, clearAppState, loadAppState, saveAppState } from '@/lib/storage';
 import { advanceSRSStage, todayISO } from '@/lib/study-utils';
 import { exportSemesterPackageJSON, pushToAppsScript } from '@/lib/sync';
+import {
+  deleteCalendarEventViaAppsScript,
+  syncCalendarViaAppsScript,
+  type GCalSyncResult,
+} from '@/lib/gcal';
 import { DashboardView } from './components/DashboardView';
 import { LessonsView } from './components/LessonsView';
 import { ChecklistView } from './components/ChecklistView';
@@ -62,6 +67,12 @@ export default function App() {
 
   const [pomoExpanded, setPomoExpanded] = useState(false);
   const [pomoLessonId, setPomoLessonId] = useState('');
+  const [gcalSyncing, setGcalSyncing] = useState(false);
+
+  const gcalSyncLockRef = useRef(false);
+  const lastAutoGcalRef = useRef(0);
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
 
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
@@ -298,29 +309,119 @@ export default function App() {
     [showToast]
   );
 
+  const syncGCalNow = useCallback(
+    async (
+      silent = false,
+      overrideEvents?: StudyEvent[],
+      overrideUrl?: string
+    ): Promise<GCalSyncResult> => {
+      const current = latestStateRef.current;
+      const targetUrl = (overrideUrl ?? current.sync.appsScriptUrl ?? '').trim();
+      if (!targetUrl) {
+        return {
+          ok: false,
+          message:
+            'Hãy dán URL Google Apps Script trong mục Đồng bộ để bật đồng bộ tự động 2 chiều với Google Calendar.',
+        };
+      }
+      if (isArchivePreview) {
+        return {
+          ok: false,
+          message: 'Đang xem lại học kỳ cũ (chỉ đọc). Hãy quay về kỳ hiện tại để đồng bộ lịch.',
+        };
+      }
+      if (gcalSyncLockRef.current) {
+        return { ok: true, message: 'Đang đồng bộ Google Calendar...' };
+      }
+
+      gcalSyncLockRef.current = true;
+      lastAutoGcalRef.current = Date.now();
+      setGcalSyncing(true);
+      try {
+        const eventsPayload = overrideEvents ?? current.events;
+        const res = await syncCalendarViaAppsScript(targetUrl, eventsPayload);
+        if (res.ok) {
+          setState((prev) => ({
+            ...prev,
+            events: res.events ?? prev.events,
+            sync: {
+              ...prev.sync,
+              lastCalendarSyncedAt: res.syncedAt ?? new Date().toISOString(),
+            },
+          }));
+          const changes =
+            (res.pulled ?? 0) + (res.pushed ?? 0) + (res.updated ?? 0) + (res.deleted ?? 0);
+          if (!silent || changes > 0) {
+            showToast(res.message);
+          }
+        } else if (!silent) {
+          showToast(res.message);
+        }
+        return res;
+      } finally {
+        gcalSyncLockRef.current = false;
+        setGcalSyncing(false);
+      }
+    },
+    [isArchivePreview, showToast]
+  );
+
+  // Real-time Automatic Google Calendar Sync: on app open, tab focus/return, and every 2 minutes
+  useEffect(() => {
+    const url = state.sync.appsScriptUrl.trim();
+    if (!url || isArchivePreview) return;
+
+    // Immediate pull on mount / when Apps Script URL is first saved
+    void syncGCalNow(true);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastAutoGcalRef.current < 20_000) return;
+      void syncGCalNow(true);
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void syncGCalNow(true);
+      }
+    }, 120_000);
+
+    return () => {
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.clearInterval(intervalId);
+    };
+  }, [state.sync.appsScriptUrl, isArchivePreview, syncGCalNow]);
+
   const handleAddEvent = useCallback(
     (ev: StudyEvent) => {
       if (!guardWritable()) return;
+      const nextEvents = [...latestStateRef.current.events, ev];
       updateState((prev) => ({ ...prev, events: [...prev.events, ev] }));
-      showToast('Đã thêm lịch mới');
+      if (latestStateRef.current.sync.appsScriptUrl.trim()) {
+        showToast('Đã thêm lịch mới & đang đẩy lên Google Calendar...');
+        void syncGCalNow(true, nextEvents);
+      } else {
+        showToast('Đã thêm lịch mới');
+      }
     },
-    [guardWritable, updateState, showToast]
+    [guardWritable, updateState, syncGCalNow, showToast]
   );
 
   const handleDeleteEvent = useCallback(
     (id: string) => {
       if (!guardWritable()) return;
+      const target = latestStateRef.current.events.find((e) => e.id === id);
       updateState((prev) => ({ ...prev, events: prev.events.filter((e) => e.id !== id) }));
-      showToast('Đã xóa lịch sự kiện');
-    },
-    [guardWritable, updateState, showToast]
-  );
-
-  const handleReplaceEvents = useCallback(
-    (events: StudyEvent[]) => {
-      if (!guardWritable()) return;
-      updateState((prev) => ({ ...prev, events }));
-      showToast('Đã đồng bộ lịch với Google Calendar');
+      const url = latestStateRef.current.sync.appsScriptUrl.trim();
+      if (target?.gcalEventId && url) {
+        void deleteCalendarEventViaAppsScript(url, target.gcalEventId);
+        showToast('Đã xóa lịch trên web & Google Calendar');
+      } else {
+        showToast('Đã xóa lịch sự kiện');
+      }
     },
     [guardWritable, updateState, showToast]
   );
@@ -949,10 +1050,12 @@ export default function App() {
             events={displayedEvents}
             subjects={subjects}
             appsScriptUrl={state.sync.appsScriptUrl}
+            gcalSyncing={gcalSyncing}
+            lastCalendarSyncedAt={state.sync.lastCalendarSyncedAt}
             openAddEventInitially={calendarOpenAdd}
             onAddEvent={handleAddEvent}
             onDeleteEvent={handleDeleteEvent}
-            onReplaceEvents={handleReplaceEvents}
+            onSyncGCalNow={() => syncGCalNow(false)}
             onOpenSyncModal={() => setSyncOpen(true)}
             onOpenLesson={setEditingLesson}
             onReviewDone={handleReviewDone}
@@ -1027,7 +1130,7 @@ export default function App() {
         />
       )}
 
-      {/* Google Sheet Sync & Backup Modal */}
+      {/* Google Sheet & Calendar Sync Modal */}
       {syncOpen && (
         <SyncModal
           state={state}
@@ -1047,6 +1150,7 @@ export default function App() {
               },
             }));
           }}
+          onSyncGCalWithUrl={(overrideUrl) => syncGCalNow(false, undefined, overrideUrl)}
           onResetDefault={() => {
             const fresh = clearAppState();
             setViewingArchiveId(null);

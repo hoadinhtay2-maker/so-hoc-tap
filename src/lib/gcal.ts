@@ -100,15 +100,26 @@ export function exportEventsAsICS(events: StudyEvent[], filename = 'so-hoc-tap-l
   URL.revokeObjectURL(url);
 }
 
+export interface GCalSyncResult {
+  ok: boolean;
+  message: string;
+  events?: StudyEvent[];
+  pushed?: number;
+  pulled?: number;
+  updated?: number;
+  deleted?: number;
+  syncedAt?: string;
+}
+
 export async function syncCalendarViaAppsScript(
   appsScriptUrl: string,
   localEvents: StudyEvent[]
-): Promise<{ ok: boolean; message: string; events?: StudyEvent[] }> {
+): Promise<GCalSyncResult> {
   const cleanUrl = appsScriptUrl.trim();
   if (!cleanUrl || !cleanUrl.startsWith('https://')) {
     return {
       ok: false,
-      message: 'Hãy cấu hình URL Google Apps Script trong mục Đồng bộ trước khi đồng bộ tự động Google Calendar.',
+      message: 'Hãy dán URL Google Apps Script trong mục Đồng bộ để bật đồng bộ tự động 2 chiều với Google Calendar.',
     };
   }
 
@@ -127,9 +138,28 @@ export async function syncCalendarViaAppsScript(
     if (!json.ok) {
       return { ok: false, message: String(json.error || 'Đồng bộ Google Calendar thất bại.') };
     }
+    const pushed = Number(json.pushed ?? 0);
+    const pulled = Number(json.pulled ?? 0);
+    const updated = Number(json.updated ?? 0);
+    const deleted = Number(json.deleted ?? 0);
+
+    const parts: string[] = [];
+    if (pulled > 0) parts.push(`+${pulled} lịch mới từ GCal`);
+    if (pushed > 0) parts.push(`+${pushed} đẩy lên GCal`);
+    if (updated > 0) parts.push(`${updated} lịch cập nhật`);
+    if (deleted > 0) parts.push(`${deleted} lịch đã xóa trên GCal`);
+
     return {
       ok: true,
-      message: `Đã đồng bộ Google Calendar thành công (${json.pushed ?? 0} sự kiện mới đẩy lên, ${json.pulled ?? 0} sự kiện đọc từ lịch).`,
+      pushed,
+      pulled,
+      updated,
+      deleted,
+      syncedAt: typeof json.syncedAt === 'string' ? json.syncedAt : new Date().toISOString(),
+      message:
+        parts.length > 0
+          ? `Đã đồng bộ Google Calendar (${parts.join(', ')}).`
+          : 'Google Calendar đã ở trạng thái mới nhất (không có thay đổi mới).',
       events: Array.isArray(json.events) ? json.events : undefined,
     };
   } catch (err) {
@@ -137,5 +167,29 @@ export async function syncCalendarViaAppsScript(
       ok: false,
       message: `Lỗi kết nối Apps Script: ${err instanceof Error ? err.message : 'Lỗi mạng'}`,
     };
+  }
+}
+
+export async function deleteCalendarEventViaAppsScript(
+  appsScriptUrl: string,
+  gcalEventId: string
+): Promise<boolean> {
+  const cleanUrl = appsScriptUrl.trim();
+  if (!cleanUrl || !cleanUrl.startsWith('https://') || !gcalEventId) return false;
+  try {
+    const res = await fetch(cleanUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'gcal_delete',
+        gcalEventId,
+      }),
+    });
+    if (!res.ok) return false;
+    const json = await res.json();
+    return Boolean(json.ok);
+  } catch {
+    return false;
   }
 }

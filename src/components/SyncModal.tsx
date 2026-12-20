@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import {
+  CalendarSync,
   CheckCircle2,
   CloudDownload,
   CloudUpload,
@@ -18,11 +19,14 @@ import {
   pullFromAppsScript,
   pushToAppsScript,
 } from '@/lib/sync';
+import type { GCalSyncResult } from '@/lib/gcal';
+import codeGsSource from '../../google-apps-script/Code.gs?raw';
 
 interface SyncModalProps {
   state: AppState;
   onUpdateSyncUrl: (appsScriptUrl: string, autoSync: boolean) => void;
   onApplySyncedData: (data: Partial<AppState>, syncedAt?: string) => void;
+  onSyncGCalWithUrl: (overrideUrl?: string) => Promise<GCalSyncResult>;
   onResetDefault: () => void;
   onClose: () => void;
 }
@@ -31,6 +35,7 @@ export function SyncModal({
   state,
   onUpdateSyncUrl,
   onApplySyncedData,
+  onSyncGCalWithUrl,
   onResetDefault,
   onClose,
 }: SyncModalProps) {
@@ -38,8 +43,19 @@ export function SyncModal({
   const [autoSync, setAutoSync] = useState(state.sync.autoSync);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
-  const [copiedHelp, setCopiedHelp] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  async function handleTestAndSyncCalendar() {
+    const clean = url.trim();
+    if (!clean) return;
+    setBusy(true);
+    setFeedback(null);
+    onUpdateSyncUrl(clean, autoSync);
+    const res = await onSyncGCalWithUrl(clean);
+    setFeedback({ ok: res.ok, text: res.message });
+    setBusy(false);
+  }
 
   async function handlePush() {
     setBusy(true);
@@ -85,14 +101,12 @@ export function SyncModal({
     }
   }
 
-  const copySteps = () => {
+  const copyCodeGs = () => {
     navigator.clipboard
-      ?.writeText(
-        'Mở Google Sheet -> Tiện ích mở rộng -> Apps Script -> dán file google-apps-script/Code.gs -> Triển khai -> Ứng dụng web (Quyền: Bất kỳ ai) -> dán URL vào Sổ học tập.'
-      )
+      ?.writeText(codeGsSource)
       .then(() => {
-        setCopiedHelp(true);
-        setTimeout(() => setCopiedHelp(false), 2000);
+        setCopiedCode(true);
+        setTimeout(() => setCopiedCode(false), 2500);
       })
       .catch(() => {});
   };
@@ -110,10 +124,10 @@ export function SyncModal({
             </span>
             <div>
               <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
-                Đồng bộ Google Sheet & Sao lưu dữ liệu
+                Đồng bộ Google Calendar, Sheet & Sao lưu
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
-                Lưu tức thì trên trình duyệt + đồng bộ 2 chiều qua Google Apps Script (miễn phí).
+                Tự động đồng bộ 2 chiều Google Calendar khi mở web, quay lại tab & mỗi 2 phút qua Apps Script (miễn phí).
               </p>
             </div>
           </div>
@@ -172,11 +186,20 @@ export function SyncModal({
             <button
               type="button"
               disabled={busy || !url.trim()}
-              onClick={handlePush}
+              onClick={handleTestAndSyncCalendar}
               className="btn-liquid-primary !text-xs disabled:opacity-50"
             >
+              <CalendarSync size={15} />
+              {busy ? 'Đang kết nối...' : 'Lưu & Đồng bộ Google Calendar'}
+            </button>
+            <button
+              type="button"
+              disabled={busy || !url.trim()}
+              onClick={handlePush}
+              className="btn-liquid-glass !text-xs disabled:opacity-50"
+            >
               <CloudUpload size={15} />
-              {busy ? 'Đang đồng bộ...' : 'Đẩy dữ liệu lên Sheet'}
+              Đẩy lên Sheet
             </button>
             <button
               type="button"
@@ -185,50 +208,66 @@ export function SyncModal({
               className="btn-liquid-glass !text-xs disabled:opacity-50"
             >
               <CloudDownload size={15} />
-              Tải dữ liệu từ Sheet về
-            </button>
-            <button
-              type="button"
-              onClick={() => onUpdateSyncUrl(url.trim(), autoSync)}
-              className="btn-liquid-glass !text-xs"
-            >
-              Lưu cấu hình
+              Tải từ Sheet
             </button>
           </div>
 
-          {state.sync.lastSyncedAt && (
-            <div className="text-xs text-[var(--text-muted)]">
-              Đồng bộ gần nhất: {new Date(state.sync.lastSyncedAt).toLocaleString('vi-VN')}
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-muted)]">
+            {state.sync.lastCalendarSyncedAt && (
+              <span>
+                Google Calendar đồng bộ gần nhất:{' '}
+                <strong className="text-[var(--text-primary)]">
+                  {new Date(state.sync.lastCalendarSyncedAt).toLocaleString('vi-VN')}
+                </strong>
+              </span>
+            )}
+            {state.sync.lastSyncedAt && (
+              <span>
+                Sheet đồng bộ gần nhất: {new Date(state.sync.lastSyncedAt).toLocaleString('vi-VN')}
+              </span>
+            )}
+          </div>
 
           <div className="rounded-xl bg-sky-500/10 p-3.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-            <div className="flex items-center justify-between gap-2">
-              <strong className="text-[var(--text-primary)]">Cách lấy URL trong 2 phút:</strong>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="text-[var(--text-primary)]">
+                Cách lấy URL Apps Script trong 2 phút (cài 1 lần duy nhất):
+              </strong>
               <button
                 type="button"
-                onClick={copySteps}
-                className="inline-flex items-center gap-1 text-xs font-bold text-blue-800 dark:text-sky-300"
+                onClick={copyCodeGs}
+                className="inline-flex items-center gap-1 rounded-full bg-blue-700 px-3 py-1 text-xs font-bold text-white transition hover:bg-blue-800"
               >
                 <Copy size={12} />
-                {copiedHelp ? 'Đã chép' : 'Chép hướng dẫn'}
+                {copiedCode ? 'Đã sao chép toàn bộ Code.gs!' : 'Sao chép Code.gs'}
               </button>
             </div>
-            <ol className="mt-1.5 list-decimal space-y-1 pl-4">
+            <ol className="mt-2 list-decimal space-y-1 pl-4">
               <li>
-                Mở Google Sheet của bạn → <b>Tiện ích mở rộng → Apps Script</b>.
+                Bấm nút <b>Sao chép Code.gs</b> ở góc phải, sau đó mở Google Sheet gốc →{' '}
+                <b>Tiện ích mở rộng → Apps Script</b> (hoặc mở{' '}
+                <a
+                  href="https://script.google.com/home/start"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-bold text-blue-800 underline dark:text-sky-300"
+                >
+                  script.google.com
+                </a>
+                ).
               </li>
               <li>
-                Dán nội dung file <code>google-apps-script/Code.gs</code> trong repo này vào và bấm{' '}
-                <b>Lưu</b>.
+                Xóa code mặc định, dán <b>Code.gs</b> vào và bấm <b>Lưu (Ctrl+S)</b>.
               </li>
               <li>
-                Chọn <b>Triển khai → Tùy chọn triển khai mới → Ứng dụng web</b>, quyền truy cập:{' '}
-                <b>Bất kỳ ai (Anyone)</b>.
+                Chọn <b>Triển khai → Tùy chọn triển khai mới → Ứng dụng web</b>, thực thi:{' '}
+                <b>Tôi (Me)</b>, quyền truy cập: <b>Bất kỳ ai (Anyone)</b> → Cấp quyền Calendar &amp;
+                Sheet.
               </li>
               <li>
-                Dán URL Web App nhận được vào ô trên. Script tạo tab riêng <code>App_Lessons</code>{' '}
-                nên không làm hỏng tab gốc.
+                Dán URL Web App (<code>.../exec</code>) vào ô trên rồi bấm{' '}
+                <b>Lưu &amp; Đồng bộ Google Calendar</b>. URL chỉ lưu riêng trên máy bạn, không đăng
+                công khai.
               </li>
             </ol>
           </div>

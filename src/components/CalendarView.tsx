@@ -30,7 +30,7 @@ import {
 import {
   buildGoogleCalendarAddUrl,
   exportEventsAsICS,
-  syncCalendarViaAppsScript,
+  type GCalSyncResult,
 } from '@/lib/gcal';
 import { SubjectIcon } from './SubjectIcon';
 
@@ -39,10 +39,12 @@ interface CalendarViewProps {
   events: StudyEvent[];
   subjects: string[];
   appsScriptUrl: string;
+  gcalSyncing?: boolean;
+  lastCalendarSyncedAt?: string | null;
   openAddEventInitially?: boolean;
   onAddEvent: (ev: StudyEvent) => void;
   onDeleteEvent: (id: string) => void;
-  onReplaceEvents: (events: StudyEvent[]) => void;
+  onSyncGCalNow: () => Promise<GCalSyncResult>;
   onOpenSyncModal: () => void;
   onOpenLesson: (lesson: Lesson) => void;
   onReviewDone: (lesson: Lesson) => void;
@@ -162,10 +164,12 @@ export function CalendarView({
   events,
   subjects,
   appsScriptUrl,
+  gcalSyncing = false,
+  lastCalendarSyncedAt,
   openAddEventInitially = false,
   onAddEvent,
   onDeleteEvent,
-  onReplaceEvents,
+  onSyncGCalNow,
   onOpenSyncModal,
   onOpenLesson,
   onReviewDone,
@@ -181,8 +185,7 @@ export function CalendarView({
   const [showAddForm, setShowAddForm] = useState(openAddEventInitially);
   const [weekSubjectFilter, setWeekSubjectFilter] = useState<string | null>(null);
 
-  // Google Calendar Apps Script Sync state
-  const [syncingGcal, setSyncingGcal] = useState(false);
+  // Google Calendar Apps Script Sync feedback
   const [syncMsg, setSyncMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Add event draft
@@ -344,15 +347,22 @@ export function CalendarView({
       onOpenSyncModal();
       return;
     }
-    setSyncingGcal(true);
     setSyncMsg(null);
-    const res = await syncCalendarViaAppsScript(appsScriptUrl, events);
+    const res = await onSyncGCalNow();
     setSyncMsg({ ok: res.ok, text: res.message });
-    if (res.ok && res.events) {
-      onReplaceEvents(res.events);
-    }
-    setSyncingGcal(false);
   }
+
+  const lastGcalSyncTime = useMemo(() => {
+    if (!lastCalendarSyncedAt) return null;
+    try {
+      return new Date(lastCalendarSyncedAt).toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return null;
+    }
+  }, [lastCalendarSyncedAt]);
 
   const kindInfo = (k: StudyEvent['kind']) => {
     if (k === 'class')
@@ -441,10 +451,22 @@ export function CalendarView({
               </button>
             </div>
 
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/16 px-3 py-1 text-xs font-bold text-emerald-900 dark:text-emerald-200">
-              <CheckCircle2 size={14} />
-              Đã đồng bộ {syncedCount} lịch với Google Calendar
-            </span>
+            {appsScriptUrl.trim() ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/16 px-3 py-1 text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                Tự động đồng bộ GCal ({syncedCount} lịch{lastGcalSyncTime ? ` · ${lastGcalSyncTime}` : ''})
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenSyncModal}
+                className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/18 px-3 py-1 text-xs font-bold text-amber-900 transition hover:bg-amber-500/26 dark:text-amber-200"
+                title="Bấm để dán URL Apps Script và bật tự động đồng bộ 2 chiều với Google Calendar"
+              >
+                <CheckCircle2 size={14} />
+                {syncedCount} lịch sẵn có · Bấm để bật tự đồng bộ GCal
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -470,13 +492,13 @@ export function CalendarView({
 
             <button
               type="button"
-              disabled={syncingGcal}
+              disabled={gcalSyncing}
               onClick={handleGCalAppsScriptSync}
               className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
               title="Đồng bộ 2 chiều Google Calendar qua Google Apps Script"
             >
-              <RefreshCw size={13} className={syncingGcal ? 'animate-spin' : ''} />
-              {syncingGcal ? 'Đang đồng bộ...' : 'Đồng bộ GCal'}
+              <RefreshCw size={13} className={gcalSyncing ? 'animate-spin' : ''} />
+              {gcalSyncing ? 'Đang đồng bộ...' : 'Đồng bộ GCal'}
             </button>
 
             <button
