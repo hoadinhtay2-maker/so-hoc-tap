@@ -445,6 +445,22 @@ export function DashboardView({
   const prevPage = () => setPageIdx((p) => (p === 0 ? 2 : ((p - 1) as 0 | 1 | 2)));
   const nextPage = () => setPageIdx((p) => (p === 2 ? 0 : ((p + 1) as 0 | 1 | 2)));
 
+  // Keyboard ArrowLeft / ArrowRight quick page flip when not typing in an input
+  useEffect(() => {
+    if (showAllPages) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowRight') nextPage();
+      if (e.key === 'ArrowLeft') prevPage();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showAllPages]);
+
+  const nextPageInfo = dashboardPages[pageIdx === 2 ? 0 : pageIdx + 1];
+  const prevPageInfo = dashboardPages[pageIdx === 0 ? 2 : pageIdx - 1];
+
   return (
     <div className="space-y-6">
       {/* GRAND SCENIC LIQUID GLASS HERO BANNER */}
@@ -891,7 +907,7 @@ export function DashboardView({
         </article>
       </section>
 
-      {/* DASHBOARD PAGINATION CONTROL BAR (No Long Scrolling!) */}
+      {/* DASHBOARD PAGINATION CONTROL BAR (Clean tabs + floating edge arrows) */}
       <section className="glass-surface flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
         <div className="glass-rail flex flex-wrap items-center gap-1">
           {dashboardPages.map((p) => {
@@ -918,42 +934,67 @@ export function DashboardView({
           })}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           {!showAllPages && (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={prevPage}
-                className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
-              >
-                <ChevronLeft size={14} />
-                Trang trước
-              </button>
-              <span className="min-w-[68px] text-center text-xs font-bold text-[var(--text-secondary)]">
-                Trang {pageIdx + 1} / 3
-              </span>
-              <button
-                type="button"
-                onClick={nextPage}
-                className="btn-liquid-primary !px-3.5 !py-1.5 !text-xs"
-              >
-                Trang sau
-                <ChevronRight size={14} />
-              </button>
-            </div>
+            <span className="text-xs font-bold text-[var(--text-secondary)]">
+              Trang {pageIdx + 1} / 3
+            </span>
           )}
 
           <button
             type="button"
             onClick={() => setShowAllPages((v) => !v)}
             className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
-            title={showAllPages ? 'Chuyển về chế độ từng trang gọn gàng' : 'Hiển thị toàn bộ các cụm cùng lúc'}
+            title={
+              showAllPages
+                ? 'Chuyển về chế độ từng trang gọn gàng'
+                : 'Hiển thị toàn bộ các cụm cùng lúc'
+            }
           >
             <LayoutGrid size={13} />
             {showAllPages ? 'Chia trang' : 'Xem tất cả'}
           </button>
         </div>
       </section>
+
+      {/* FLOATING LIQUID GLASS EDGE ARROWS (Right primary next arrow + Left previous arrow) */}
+      {!showAllPages && (
+        <>
+          <div className="group fixed top-1/2 right-3 z-30 -translate-y-1/2 sm:right-4">
+            <div className="flex items-center gap-2">
+              <span className="glass-pill pointer-events-none hidden translate-x-2 px-3 py-1.5 text-xs font-bold whitespace-nowrap text-[var(--text-primary)] opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100 md:inline-block">
+                {nextPageInfo.label}
+              </span>
+              <button
+                type="button"
+                onClick={nextPage}
+                className="floating-edge-arrow glass-refract"
+                aria-label={`Chuyển sang trang tiếp theo: ${nextPageInfo.label}`}
+                title={`Trang sau: ${nextPageInfo.label}`}
+              >
+                <ChevronRight size={24} strokeWidth={2.4} />
+              </button>
+            </div>
+          </div>
+
+          <div className="group fixed top-1/2 left-3 z-30 -translate-y-1/2 sm:left-4">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={prevPage}
+                className="floating-edge-arrow glass-refract opacity-80 hover:opacity-100"
+                aria-label={`Quay lại trang trước: ${prevPageInfo.label}`}
+                title={`Trang trước: ${prevPageInfo.label}`}
+              >
+                <ChevronLeft size={24} strokeWidth={2.4} />
+              </button>
+              <span className="glass-pill pointer-events-none hidden -translate-x-2 px-3 py-1.5 text-xs font-bold whitespace-nowrap text-[var(--text-primary)] opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100 md:inline-block">
+                {prevPageInfo.label}
+              </span>
+            </div>
+          </div>
+        </>
+      )}
 
       {/* PAGE 1: Mục tiêu & Biểu đồ */}
       {(showAllPages || pageIdx === 0) && (
