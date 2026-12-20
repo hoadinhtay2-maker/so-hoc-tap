@@ -12,6 +12,7 @@ import {
   Eye,
   LayoutDashboard,
   Library,
+  ListChecks,
   Moon,
   Plus,
   Sun,
@@ -21,16 +22,19 @@ import type {
   ArchivedSemester,
   Lesson,
   PinnedResource,
+  QuickNote,
   SemesterMeta,
   StudyEvent,
   StudyGoals,
   SubjectGuide,
+  TodoTask,
 } from '@/lib/types';
 import { buildArchiveFromState, clearAppState, loadAppState, saveAppState } from '@/lib/storage';
 import { advanceSRSStage, todayISO } from '@/lib/study-utils';
 import { exportSemesterPackageJSON, pushToAppsScript } from '@/lib/sync';
 import { DashboardView } from './components/DashboardView';
 import { LessonsView } from './components/LessonsView';
+import { ChecklistView } from './components/ChecklistView';
 import { CalendarView } from './components/CalendarView';
 import { GuidesAndGradesView } from './components/GuidesAndGradesView';
 import { LessonModal } from './components/LessonModal';
@@ -43,7 +47,7 @@ import {
 import { PomodoroDock } from './components/PomodoroDock';
 import { CommandPalette } from './components/CommandPalette';
 
-type TabKey = 'dashboard' | 'lessons' | 'calendar' | 'guides';
+type TabKey = 'dashboard' | 'lessons' | 'checklist' | 'calendar' | 'guides';
 
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
@@ -137,6 +141,15 @@ export default function App() {
     ? viewingArchive.snapshot.pinnedResources
     : state.pinnedResources;
   const displayedGuides = viewingArchive ? viewingArchive.snapshot.guides : state.guides;
+  const displayedTodos = viewingArchive ? viewingArchive.snapshot.todos || [] : state.todos;
+  const displayedQuickNotes = viewingArchive
+    ? viewingArchive.snapshot.quickNotes || []
+    : state.quickNotes;
+
+  const openTodoCount = useMemo(
+    () => displayedTodos.filter((t) => !t.done).length,
+    [displayedTodos]
+  );
 
   const subjects = useMemo(
     () => [...new Set(displayedLessons.map((l) => l.subject))],
@@ -353,6 +366,123 @@ export default function App() {
     [guardWritable, updateState, showToast]
   );
 
+  // ===== Checklist & Quick Notes Handlers =====
+  const handleAddTodo = useCallback(
+    (task: TodoTask) => {
+      if (!guardWritable()) return;
+      updateState((prev) => ({ ...prev, todos: [task, ...prev.todos] }));
+      showToast('Đã thêm việc cần làm mới');
+    },
+    [guardWritable, updateState, showToast]
+  );
+
+  const handleUpdateTodo = useCallback(
+    (task: TodoTask) => {
+      if (!guardWritable()) return;
+      updateState((prev) => ({
+        ...prev,
+        todos: prev.todos.map((t) => (t.id === task.id ? task : t)),
+      }));
+    },
+    [guardWritable, updateState]
+  );
+
+  const handleDeleteTodo = useCallback(
+    (id: string) => {
+      if (!guardWritable()) return;
+      updateState((prev) => ({
+        ...prev,
+        todos: prev.todos.filter((t) => t.id !== id),
+      }));
+      showToast('Đã xóa việc cần làm');
+    },
+    [guardWritable, updateState, showToast]
+  );
+
+  const handleReorderTodos = useCallback(
+    (nextTodos: TodoTask[]) => {
+      if (!guardWritable()) return;
+      updateState((prev) => ({ ...prev, todos: nextTodos }));
+    },
+    [guardWritable, updateState]
+  );
+
+  const handleClearCompletedTodos = useCallback(() => {
+    if (!guardWritable()) return;
+    updateState((prev) => ({
+      ...prev,
+      todos: prev.todos.filter((t) => !t.done),
+    }));
+    showToast('Đã dọn sạch các việc đã hoàn thành');
+  }, [guardWritable, updateState, showToast]);
+
+  const handleAddQuickNote = useCallback(
+    (note: QuickNote) => {
+      if (!guardWritable()) return;
+      updateState((prev) => ({ ...prev, quickNotes: [note, ...prev.quickNotes] }));
+      showToast('Đã lưu ghi chú nhanh');
+    },
+    [guardWritable, updateState, showToast]
+  );
+
+  const handleUpdateQuickNote = useCallback(
+    (note: QuickNote) => {
+      if (!guardWritable()) return;
+      updateState((prev) => ({
+        ...prev,
+        quickNotes: prev.quickNotes.map((n) => (n.id === note.id ? note : n)),
+      }));
+    },
+    [guardWritable, updateState]
+  );
+
+  const handleDeleteQuickNote = useCallback(
+    (id: string) => {
+      if (!guardWritable()) return;
+      updateState((prev) => ({
+        ...prev,
+        quickNotes: prev.quickNotes.filter((n) => n.id !== id),
+      }));
+      showToast('Đã xóa ghi chú');
+    },
+    [guardWritable, updateState, showToast]
+  );
+
+  const handleConvertNoteToTodos = useCallback(
+    (note: QuickNote) => {
+      if (!guardWritable()) return;
+      const lines = note.content
+        .split('\n')
+        .map((line) =>
+          line
+            .trim()
+            .replace(/^[•\-–*\u2022]+\s*/, '')
+            .replace(/^\d+[.)]\s*/, '')
+            .replace(/\*\*([^*]+)\*\*/g, '$1')
+            .trim()
+        )
+        .filter(Boolean);
+      const titles = lines.length > 0 ? lines : [note.title.trim() || 'Việc từ ghi chú'];
+      const category = note.title.trim().slice(0, 28) || 'Ghi chú';
+      const nowISO = new Date().toISOString();
+      const today = todayISO();
+      const newTasks: TodoTask[] = titles.map((title) => ({
+        id: crypto.randomUUID(),
+        title,
+        done: false,
+        priority: 'medium',
+        category,
+        dueDate: today,
+        note: '',
+        subtasks: [],
+        createdAt: nowISO,
+      }));
+      updateState((prev) => ({ ...prev, todos: [...newTasks, ...prev.todos] }));
+      showToast(`Đã chuyển ${newTasks.length} việc từ "${note.title}" sang Checklist!`);
+    },
+    [guardWritable, updateState, showToast]
+  );
+
   // ===== Semester Packaging & Lifecycle Handlers =====
   const handleUpdateCurrentMeta = useCallback(
     (meta: SemesterMeta) => {
@@ -410,6 +540,12 @@ export default function App() {
           }))
         : [];
 
+      const carriedTodos: TodoTask[] = payload.carryUnfinishedLessons
+        ? state.todos
+            .filter((t) => !t.done)
+            .map((t) => ({ ...structuredClone(t), id: crypto.randomUUID() }))
+        : [];
+
       updateState((prev) => ({
         ...prev,
         currentSemester: payload.newSemester,
@@ -419,6 +555,10 @@ export default function App() {
         sessions: [],
         pinnedResources: payload.keepPinnedResources ? prev.pinnedResources : [],
         guides: [...starter.guides, ...carriedGuides],
+        todos: carriedTodos,
+        quickNotes: payload.keepPinnedResources
+          ? prev.quickNotes.filter((n) => n.pinned)
+          : [],
       }));
 
       setViewingArchiveId(null);
@@ -446,7 +586,10 @@ export default function App() {
     (archive: ArchivedSemester) => {
       // Automatically archive current active semester first if it has any lessons/events/guides so nothing is lost
       const hasCurrentData =
-        state.lessons.length > 0 || state.events.length > 0 || state.guides.length > 0;
+        state.lessons.length > 0 ||
+        state.events.length > 0 ||
+        state.guides.length > 0 ||
+        state.todos.length > 0;
       const safetyArchive = hasCurrentData
         ? buildArchiveFromState(
             state,
@@ -475,6 +618,8 @@ export default function App() {
         goals: structuredClone(archive.snapshot.goals),
         pinnedResources: structuredClone(archive.snapshot.pinnedResources),
         guides: structuredClone(archive.snapshot.guides),
+        todos: structuredClone(archive.snapshot.todos || []),
+        quickNotes: structuredClone(archive.snapshot.quickNotes || []),
       }));
 
       setViewingArchiveId(null);
@@ -508,9 +653,15 @@ export default function App() {
     [updateState]
   );
 
-  const navItems: Array<{ id: TabKey; label: string; icon: typeof LayoutDashboard }> = [
+  const navItems: Array<{
+    id: TabKey;
+    label: string;
+    icon: typeof LayoutDashboard;
+    badge?: number;
+  }> = [
     { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
     { id: 'lessons', label: 'Kho bài giảng', icon: Library },
+    { id: 'checklist', label: 'Việc cần làm', icon: ListChecks, badge: openTodoCount },
     { id: 'calendar', label: 'Lịch & Thi', icon: CalendarDays },
     { id: 'guides', label: 'Cẩm nang & Điểm', icon: BookMarked },
   ];
@@ -572,7 +723,7 @@ export default function App() {
                     setActiveTab(item.id);
                     if (item.id !== 'calendar') setCalendarOpenAdd(false);
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-bold transition ${
                     active
                       ? 'seg-active'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -580,6 +731,11 @@ export default function App() {
                 >
                   <Icon size={14} />
                   {item.label}
+                  {typeof item.badge === 'number' && item.badge > 0 && (
+                    <span className="rounded-full bg-blue-500/16 px-1.5 py-0.5 text-xs font-extrabold leading-none text-blue-900 dark:bg-sky-400/24 dark:text-sky-100">
+                      {item.badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -676,6 +832,11 @@ export default function App() {
               >
                 <Icon size={14} />
                 <span className="hidden sm:inline">{item.label}</span>
+                {typeof item.badge === 'number' && item.badge > 0 && (
+                  <span className="rounded-full bg-blue-500/16 px-1.5 py-0.5 text-xs font-extrabold leading-none text-blue-900 dark:bg-sky-400/24 dark:text-sky-100">
+                    {item.badge}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -761,6 +922,24 @@ export default function App() {
             onQuickSaveLesson={handleSaveLesson}
             onReviewDone={handleReviewDone}
             onStartPomodoroForLesson={handleStartPomodoro}
+          />
+        )}
+
+        {activeTab === 'checklist' && (
+          <ChecklistView
+            todos={displayedTodos}
+            quickNotes={displayedQuickNotes}
+            subjects={subjects}
+            onAddTodo={handleAddTodo}
+            onUpdateTodo={handleUpdateTodo}
+            onDeleteTodo={handleDeleteTodo}
+            onReorderTodos={handleReorderTodos}
+            onClearCompletedTodos={handleClearCompletedTodos}
+            onAddQuickNote={handleAddQuickNote}
+            onUpdateQuickNote={handleUpdateQuickNote}
+            onDeleteQuickNote={handleDeleteQuickNote}
+            onConvertNoteToTodos={handleConvertNoteToTodos}
+            onStartPomodoro={() => handleStartPomodoro()}
           />
         )}
 

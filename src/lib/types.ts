@@ -70,6 +70,37 @@ export interface SubjectGuide {
   content: string;
 }
 
+export interface ChecklistSubItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface TodoTask {
+  id: string;
+  title: string;
+  done: boolean;
+  completedAt?: string; // YYYY-MM-DD
+  createdAt: string; // ISO string
+  dueDate?: string; // YYYY-MM-DD
+  priority: LessonPriority;
+  category: string;
+  pinned?: boolean;
+  note?: string;
+  subtasks: ChecklistSubItem[];
+}
+
+export type QuickNoteColor = 'sky' | 'emerald' | 'amber' | 'rose' | 'slate';
+
+export interface QuickNote {
+  id: string;
+  title: string;
+  content: string;
+  color: QuickNoteColor;
+  pinned?: boolean;
+  updatedAt: string; // ISO string
+}
+
 export interface SemesterMeta {
   id: string;
   name: string; // e.g. "Năm 3 · Học kỳ I"
@@ -85,6 +116,8 @@ export interface SemesterSnapshot {
   goals: StudyGoals;
   pinnedResources: PinnedResource[];
   guides: SubjectGuide[];
+  todos?: TodoTask[];
+  quickNotes?: QuickNote[];
 }
 
 export interface ArchivedSemesterSummary {
@@ -126,6 +159,8 @@ export interface AppState {
   goals: StudyGoals;
   pinnedResources: PinnedResource[];
   guides: SubjectGuide[];
+  todos: TodoTask[];
+  quickNotes: QuickNote[];
   sync: SyncConfig;
   theme: 'light' | 'dark';
   heroCoverUrl?: string;

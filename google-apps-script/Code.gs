@@ -149,6 +149,8 @@ function writeExtraState(ss, payload) {
     goals: payload.goals || null,
     pinnedResources: payload.pinnedResources || [],
     guides: payload.guides || [],
+    todos: payload.todos || [],
+    quickNotes: payload.quickNotes || [],
   };
   sheet.getRange(1, 1).setValue(JSON.stringify(compact));
   sheet.getRange(2, 1).setValue('Cập nhật gần nhất: ' + new Date().toLocaleString('vi-VN'));
@@ -169,6 +171,8 @@ function doGet() {
       goals: extra.goals || null,
       pinnedResources: extra.pinnedResources || [],
       guides: extra.guides || [],
+      todos: extra.todos || [],
+      quickNotes: extra.quickNotes || [],
       updatedAt: extra.updatedAt || null,
     });
   } catch (err) {

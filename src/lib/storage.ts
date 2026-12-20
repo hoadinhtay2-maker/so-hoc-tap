@@ -4,9 +4,11 @@ import type {
   ArchivedSemester,
   Lesson,
   PinnedResource,
+  QuickNote,
   SemesterMeta,
   StudyEvent,
   SubjectGuide,
+  TodoTask,
 } from './types';
 import {
   addDaysISO,
@@ -21,6 +23,83 @@ const STORAGE_KEY = 'so_hoc_tap_v2_state';
 const DEFAULT_SHEET_URL =
   'https://docs.google.com/spreadsheets/d/19J_wzBCQsJP8ysZ--MSTrVVUyoF3GisYKryySNd4Jao/edit?gid=243963341';
 export const SYNCED_TIMETABLE_BATCH_ID = 'gcal-2026-w52';
+
+export function buildStarterTodos(): TodoTask[] {
+  const today = todayISO();
+  const tomorrow = addDaysISO(today, 1);
+  const in3Days = addDaysISO(today, 3);
+  const nowIso = new Date().toISOString();
+
+  return [
+    {
+      id: 'todo-starter-1',
+      title: 'Chuẩn bị bài & tài liệu cho các buổi học tuần này',
+      done: false,
+      createdAt: nowIso,
+      dueDate: today,
+      priority: 'high',
+      category: 'Học tập',
+      pinned: true,
+      note: 'Kiểm tra slide bài giảng và phòng học trên Thời khóa biểu tuần trước khi lên lớp.',
+      subtasks: [
+        { id: 'st-1', text: 'Xem trước slide Khoa học môi trường (Phòng 11.RD)', done: false },
+        { id: 'st-2', text: 'Tải tài liệu Huyết học cơ sở & Khoa học hành vi', done: false },
+        { id: 'st-3', text: 'Đọc trước bài Sinh khó & Khung chậu nữ (Phụ sản)', done: false },
+      ],
+    },
+    {
+      id: 'todo-starter-2',
+      title: 'Lên kế hoạch quay video nhóm Khoa học hành vi & GDSK',
+      done: false,
+      createdAt: nowIso,
+      dueDate: in3Days,
+      priority: 'medium',
+      category: 'Bài tập nhóm',
+      pinned: false,
+      note: 'Chốt chủ đề môi trường, phân công quay dựng và kiểm tra hạn nộp với cô.',
+      subtasks: [
+        { id: 'st-4', text: 'Thống nhất kịch bản ngắn với nhóm', done: false },
+        { id: 'st-5', text: 'Quay và dựng clip hoàn chỉnh', done: false },
+      ],
+    },
+    {
+      id: 'todo-starter-3',
+      title: 'Ôn câu hỏi MinMin & ghi chú lại các câu hay sai',
+      done: false,
+      createdAt: nowIso,
+      dueDate: tomorrow,
+      priority: 'medium',
+      category: 'Ôn thi',
+      pinned: false,
+      note: 'Dành ít nhất 1 phiên Pomodoro 25 phút để rà lại câu sai và cập nhật vào Cẩm nang môn.',
+      subtasks: [],
+    },
+  ];
+}
+
+export function buildStarterQuickNotes(): QuickNote[] {
+  const nowIso = new Date().toISOString();
+  return [
+    {
+      id: 'qnote-starter-1',
+      title: 'Ghi chú nhanh tuần học mới',
+      content:
+        '• Giờ học chuẩn: Sáng T1-2 (07:30), T3-4 (09:30) · Chiều T5-6 (13:30), T7-8 (15:30)\n• Vật dụng cần mang: Áo blouse (ngày thực hành), sổ tay ghi chú, sạc laptop\n• Nhắc nhở: Chụp lại các mốc kiểm tra đột xuất thầy cô báo trên lớp để thêm vào Lịch & Thi.',
+      color: 'sky',
+      pinned: true,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'qnote-starter-2',
+      title: 'Ý tưởng & Việc lặt vặt',
+      content:
+        'Tổng hợp file đề cương các môn học kỳ mới\nHỏi anh chị khóa trước bộ câu hỏi ôn tập Phụ sản & Huyết học\nSắp xếp lại thư mục tài liệu OneDrive theo từng môn',
+      color: 'amber',
+      pinned: false,
+      updatedAt: nowIso,
+    },
+  ];
+}
 
 export function buildSyncedTimetableEvents(): StudyEvent[] {
   return [
@@ -394,6 +473,8 @@ export function buildArchiveFromState(
       goals: structuredClone(state.goals),
       pinnedResources: structuredClone(state.pinnedResources),
       guides: structuredClone(state.guides),
+      todos: structuredClone(state.todos || []),
+      quickNotes: structuredClone(state.quickNotes || []),
     },
   };
 }
@@ -430,6 +511,8 @@ export function createDefaultState(): AppState {
     },
     pinnedResources: buildInitialPinned(raw.pinned || ''),
     guides: buildInitialGuides(raw.guides || []),
+    todos: buildStarterTodos(),
+    quickNotes: buildStarterQuickNotes(),
     sync: {
       appsScriptUrl: '',
       sheetUrl: DEFAULT_SHEET_URL,
@@ -475,6 +558,8 @@ export function loadAppState(): AppState {
         ? parsed.pinnedResources
         : fallback.pinnedResources,
       guides: Array.isArray(parsed.guides) ? parsed.guides : fallback.guides,
+      todos: Array.isArray(parsed.todos) ? parsed.todos : fallback.todos,
+      quickNotes: Array.isArray(parsed.quickNotes) ? parsed.quickNotes : fallback.quickNotes,
       sync: { ...fallback.sync, ...(parsed.sync || {}) },
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
       heroCoverUrl: typeof parsed.heroCoverUrl === 'string' ? parsed.heroCoverUrl : undefined,

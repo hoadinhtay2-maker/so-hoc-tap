@@ -5,6 +5,7 @@ import {
   CalendarDays,
   Cloud,
   LayoutDashboard,
+  ListChecks,
   Moon,
   Plus,
   Search,
@@ -19,7 +20,7 @@ interface CommandPaletteProps {
   lessons: Lesson[];
   theme: 'light' | 'dark';
   onSelectLesson: (lesson: Lesson) => void;
-  onNavigate: (tab: 'dashboard' | 'lessons' | 'calendar' | 'guides') => void;
+  onNavigate: (tab: 'dashboard' | 'lessons' | 'checklist' | 'calendar' | 'guides') => void;
   onNewLesson: () => void;
   onToggleTheme: () => void;
   onOpenSemester: () => void;
@@ -75,6 +76,14 @@ export function CommandPalette({
       run: () => {
         onClose();
         onNavigate('dashboard');
+      },
+    },
+    {
+      label: 'Đi tới Việc cần làm & Ghi chú nhanh',
+      icon: ListChecks,
+      run: () => {
+        onClose();
+        onNavigate('checklist');
       },
     },
     {

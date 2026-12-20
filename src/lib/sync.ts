@@ -48,6 +48,8 @@ export async function pullFromAppsScript(url: string): Promise<SyncResult> {
         ...(json.goals ? { goals: json.goals } : {}),
         ...(Array.isArray(json.pinnedResources) ? { pinnedResources: json.pinnedResources } : {}),
         ...(Array.isArray(json.guides) ? { guides: json.guides } : {}),
+        ...(Array.isArray(json.todos) ? { todos: json.todos } : {}),
+        ...(Array.isArray(json.quickNotes) ? { quickNotes: json.quickNotes } : {}),
       },
       syncedAt: new Date().toISOString(),
     };
@@ -77,6 +79,8 @@ export async function pushToAppsScript(url: string, state: AppState): Promise<Sy
       goals: state.goals,
       pinnedResources: state.pinnedResources,
       guides: state.guides,
+      todos: state.todos,
+      quickNotes: state.quickNotes,
     };
 
     const res = await fetch(cleanUrl, {
@@ -194,5 +198,7 @@ export async function parseImportedJSON(file: File): Promise<Partial<AppState>> 
     ...(parsed.goals ? { goals: parsed.goals } : {}),
     ...(Array.isArray(parsed.pinnedResources) ? { pinnedResources: parsed.pinnedResources } : {}),
     ...(Array.isArray(parsed.guides) ? { guides: parsed.guides } : {}),
+    ...(Array.isArray(parsed.todos) ? { todos: parsed.todos } : {}),
+    ...(Array.isArray(parsed.quickNotes) ? { quickNotes: parsed.quickNotes } : {}),
   };
 }
