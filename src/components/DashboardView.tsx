@@ -241,6 +241,8 @@ export function DashboardView({
   // Dashboard pagination: 0 = Mục tiêu & Biểu đồ, 1 = Tiến độ môn học, 2 = Ôn tập & Lịch sắp tới
   const [pageIdx, setPageIdx] = useState<0 | 1 | 2>(0);
   const [showAllPages, setShowAllPages] = useState(false);
+  const [showEdgeArrows, setShowEdgeArrows] = useState(false);
+  const pagerRef = useRef<HTMLElement>(null);
 
   // Live clock for Next-Up countdown (refreshes every 60s)
   const [now, setNow] = useState(() => new Date());
@@ -250,6 +252,29 @@ export function DashboardView({
     const id = window.setInterval(() => setNow(new Date()), 60000);
     return () => window.clearInterval(id);
   }, []);
+
+  // Reveal floating edge arrows only when scrolled down into the paginated Dashboard section
+  useEffect(() => {
+    const checkScroll = () => {
+      if (showAllPages) {
+        setShowEdgeArrows(false);
+        return;
+      }
+      const rect = pagerRef.current?.getBoundingClientRect();
+      const scrolledIntoPager = Boolean(
+        rect && window.scrollY > 140 && rect.top <= window.innerHeight * 0.48
+      );
+      setShowEdgeArrows(scrolledIntoPager);
+    };
+
+    checkScroll();
+    window.addEventListener('scroll', checkScroll, { passive: true });
+    window.addEventListener('resize', checkScroll);
+    return () => {
+      window.removeEventListener('scroll', checkScroll);
+      window.removeEventListener('resize', checkScroll);
+    };
+  }, [showAllPages]);
 
   const today = todayISO();
   const weekAgo = addDaysISO(today, -6);
@@ -907,8 +932,11 @@ export function DashboardView({
         </article>
       </section>
 
-      {/* DASHBOARD PAGINATION CONTROL BAR (Clean tabs + floating edge arrows) */}
-      <section className="glass-surface flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+      {/* DASHBOARD PAGINATION CONTROL BAR (Clean tabs + floating edge arrows on scroll) */}
+      <section
+        ref={pagerRef}
+        className="glass-surface flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
+      >
         <div className="glass-rail flex flex-wrap items-center gap-1">
           {dashboardPages.map((p) => {
             const Icon = p.icon;
@@ -957,16 +985,24 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* FLOATING LIQUID GLASS EDGE ARROWS (Right primary next arrow + Left previous arrow) */}
+      {/* FLOATING LIQUID GLASS EDGE ARROWS (Hidden at top of page, revealed smoothly on scroll down) */}
       {!showAllPages && (
         <>
-          <div className="group fixed top-1/2 right-3 z-30 -translate-y-1/2 sm:right-4">
+          <div
+            aria-hidden={!showEdgeArrows}
+            className={`group fixed top-1/2 right-3 z-30 -translate-y-1/2 transition-all duration-300 ease-out sm:right-4 ${
+              showEdgeArrows
+                ? 'pointer-events-auto translate-x-0 scale-100 opacity-100'
+                : 'pointer-events-none translate-x-6 scale-90 opacity-0'
+            }`}
+          >
             <div className="flex items-center gap-2">
               <span className="glass-pill pointer-events-none hidden translate-x-2 px-3 py-1.5 text-xs font-bold whitespace-nowrap text-[var(--text-primary)] opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100 md:inline-block">
                 {nextPageInfo.label}
               </span>
               <button
                 type="button"
+                tabIndex={showEdgeArrows ? 0 : -1}
                 onClick={nextPage}
                 className="floating-edge-arrow glass-refract"
                 aria-label={`Chuyển sang trang tiếp theo: ${nextPageInfo.label}`}
@@ -977,12 +1013,20 @@ export function DashboardView({
             </div>
           </div>
 
-          <div className="group fixed top-1/2 left-3 z-30 -translate-y-1/2 sm:left-4">
+          <div
+            aria-hidden={!showEdgeArrows}
+            className={`group fixed top-1/2 left-3 z-30 -translate-y-1/2 transition-all duration-300 ease-out sm:left-4 ${
+              showEdgeArrows
+                ? 'pointer-events-auto translate-x-0 scale-100 opacity-100'
+                : 'pointer-events-none -translate-x-6 scale-90 opacity-0'
+            }`}
+          >
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                tabIndex={showEdgeArrows ? 0 : -1}
                 onClick={prevPage}
-                className="floating-edge-arrow glass-refract opacity-80 hover:opacity-100"
+                className="floating-edge-arrow glass-refract opacity-85 hover:opacity-100"
                 aria-label={`Quay lại trang trước: ${prevPageInfo.label}`}
                 title={`Trang trước: ${prevPageInfo.label}`}
               >
