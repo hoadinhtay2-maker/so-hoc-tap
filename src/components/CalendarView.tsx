@@ -32,6 +32,7 @@ import {
   exportEventsAsICS,
   syncCalendarViaAppsScript,
 } from '@/lib/gcal';
+import { SubjectIcon } from './SubjectIcon';
 
 interface CalendarViewProps {
   lessons: Lesson[];
@@ -76,6 +77,86 @@ function getSessionSlot(time?: string): 'morning' | 'afternoon' | 'evening' {
   return 'evening';
 }
 
+interface SubjectColorTheme {
+  tint: string;
+  accentText: string;
+  dot: string;
+  pill: string;
+}
+
+const SUBJECT_PALETTE: Record<string, SubjectColorTheme> = {
+  emerald: {
+    tint: 'bg-emerald-500/12 border-l-4 border-l-emerald-600 dark:bg-emerald-500/16',
+    accentText: 'text-emerald-900 dark:text-emerald-200',
+    dot: 'bg-emerald-600',
+    pill: 'bg-emerald-500/14 text-emerald-900 border border-emerald-600/25 dark:bg-emerald-500/20 dark:text-emerald-200',
+  },
+  cyan: {
+    tint: 'bg-cyan-500/12 border-l-4 border-l-cyan-600 dark:bg-cyan-500/16',
+    accentText: 'text-cyan-900 dark:text-cyan-200',
+    dot: 'bg-cyan-600',
+    pill: 'bg-cyan-500/14 text-cyan-900 border border-cyan-600/25 dark:bg-cyan-500/20 dark:text-cyan-200',
+  },
+  rose: {
+    tint: 'bg-rose-500/12 border-l-4 border-l-rose-600 dark:bg-rose-500/16',
+    accentText: 'text-rose-900 dark:text-rose-200',
+    dot: 'bg-rose-600',
+    pill: 'bg-rose-500/14 text-rose-900 border border-rose-600/25 dark:bg-rose-500/20 dark:text-rose-200',
+  },
+  blue: {
+    tint: 'bg-blue-500/12 border-l-4 border-l-blue-600 dark:bg-blue-500/16',
+    accentText: 'text-blue-900 dark:text-sky-200',
+    dot: 'bg-blue-600',
+    pill: 'bg-blue-500/14 text-blue-900 border border-blue-600/25 dark:bg-blue-500/20 dark:text-sky-200',
+  },
+  amber: {
+    tint: 'bg-amber-500/14 border-l-4 border-l-amber-600 dark:bg-amber-500/18',
+    accentText: 'text-amber-900 dark:text-amber-200',
+    dot: 'bg-amber-600',
+    pill: 'bg-amber-500/16 text-amber-900 border border-amber-600/28 dark:bg-amber-500/20 dark:text-amber-200',
+  },
+  orange: {
+    tint: 'bg-orange-500/13 border-l-4 border-l-orange-600 dark:bg-orange-500/17',
+    accentText: 'text-orange-900 dark:text-orange-200',
+    dot: 'bg-orange-600',
+    pill: 'bg-orange-500/15 text-orange-900 border border-orange-600/25 dark:bg-orange-500/20 dark:text-orange-200',
+  },
+  teal: {
+    tint: 'bg-teal-500/13 border-l-4 border-l-teal-600 dark:bg-teal-500/17',
+    accentText: 'text-teal-900 dark:text-teal-200',
+    dot: 'bg-teal-600',
+    pill: 'bg-teal-500/15 text-teal-900 border border-teal-600/25 dark:bg-teal-500/20 dark:text-teal-200',
+  },
+  lime: {
+    tint: 'bg-lime-500/14 border-l-4 border-l-lime-600 dark:bg-lime-500/16',
+    accentText: 'text-lime-900 dark:text-lime-200',
+    dot: 'bg-lime-600',
+    pill: 'bg-lime-500/15 text-lime-900 border border-lime-600/25 dark:bg-lime-500/20 dark:text-lime-200',
+  },
+};
+
+const PALETTE_KEYS = Object.keys(SUBJECT_PALETTE);
+
+function getSubjectColorTheme(subject: string, title = ''): SubjectColorTheme {
+  const s = `${subject} ${title}`.toLocaleLowerCase('vi');
+  if (s.includes('môi trường') || s.includes('dược')) return SUBJECT_PALETTE.emerald;
+  if (s.includes('hành vi') || s.includes('gdsk') || s.includes('nội')) return SUBJECT_PALETTE.cyan;
+  if (s.includes('huyết học')) return SUBJECT_PALETTE.rose;
+  if (s.includes('tin học') || s.includes('giải phẫu')) return SUBJECT_PALETTE.blue;
+  if (s.includes('lịch sử đảng') || s.includes('hình ảnh') || s.includes('tư tưởng'))
+    return SUBJECT_PALETTE.amber;
+  if (s.includes('phụ sản ii') || s.includes('sản ii')) return SUBJECT_PALETTE.orange;
+  if (s.includes('phụ sản i') || s.includes('sản i') || s.includes('nhi')) return SUBJECT_PALETTE.teal;
+  if (s.includes('ngoại') || s.includes('vi sinh')) return SUBJECT_PALETTE.lime;
+
+  // Deterministic non-purple color hash for any custom subject
+  let hash = 0;
+  for (let i = 0; i < s.length; i++) {
+    hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
+  }
+  return SUBJECT_PALETTE[PALETTE_KEYS[hash % PALETTE_KEYS.length]];
+}
+
 export function CalendarView({
   lessons,
   events,
@@ -98,6 +179,7 @@ export function CalendarView({
   });
   const [selectedDate, setSelectedDate] = useState(today);
   const [showAddForm, setShowAddForm] = useState(openAddEventInitially);
+  const [weekSubjectFilter, setWeekSubjectFilter] = useState<string | null>(null);
 
   // Google Calendar Apps Script Sync state
   const [syncingGcal, setSyncingGcal] = useState(false);
@@ -134,6 +216,22 @@ export function CalendarView({
   }, [weekMonday, today]);
 
   const weekEnd = addDaysISO(weekMonday, 6);
+
+  // Distinct subjects appearing in the currently displayed week (for interactive color legend)
+  const weekSubjects = useMemo(() => {
+    const seen = new Map<string, { subject: string; theme: SubjectColorTheme }>();
+    weekDays.forEach((day) => {
+      events
+        .filter((e) => e.date === day.iso)
+        .forEach((e) => {
+          const key = e.subject || e.title;
+          if (!seen.has(key)) {
+            seen.set(key, { subject: key, theme: getSubjectColorTheme(e.subject, e.title) });
+          }
+        });
+    });
+    return [...seen.values()];
+  }, [weekDays, events]);
 
   // Map date -> items
   const dayMap = useMemo(() => {
@@ -548,7 +646,10 @@ export function CalendarView({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setWeekMonday(pickInitialWeekMonday(events, today))}
+                onClick={() => {
+                  setWeekSubjectFilter(null);
+                  setWeekMonday(pickInitialWeekMonday(events, today));
+                }}
                 className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
               >
                 Tuần lịch học
@@ -571,6 +672,41 @@ export function CalendarView({
               </button>
             </div>
           </div>
+
+          {/* Interactive Subject Color Legend Strip */}
+          {weekSubjects.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {weekSubjects.map(({ subject: sub, theme }) => {
+                const active = weekSubjectFilter === sub;
+                const dimmed = weekSubjectFilter !== null && !active;
+                return (
+                  <button
+                    key={sub}
+                    type="button"
+                    onClick={() => setWeekSubjectFilter((cur) => (cur === sub ? null : sub))}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
+                      theme.pill
+                    } ${active ? 'ring-2 ring-blue-600/60' : ''} ${dimmed ? 'opacity-45 hover:opacity-80' : ''}`}
+                    title={active ? 'Bấm để hiện lại tất cả các môn' : `Chỉ nổi bật môn ${sub}`}
+                  >
+                    <span className={`h-2 w-2 rounded-full ${theme.dot}`} />
+                    <SubjectIcon subject={sub} size={12} />
+                    <span>{sub}</span>
+                  </button>
+                );
+              })}
+              {weekSubjectFilter && (
+                <button
+                  type="button"
+                  onClick={() => setWeekSubjectFilter(null)}
+                  className="inline-flex items-center gap-1 rounded-full bg-black/6 px-2.5 py-1 text-xs font-bold text-[var(--text-secondary)] hover:bg-black/10 dark:bg-white/10"
+                >
+                  <X size={12} />
+                  Hiện tất cả
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[960px] border-collapse text-left">
@@ -619,11 +755,26 @@ export function CalendarView({
                           {items.length > 0 ? (
                             <div className="space-y-2">
                               {items.map((ev) => {
-                                const k = kindInfo(ev.kind);
+                                const subjectTheme = getSubjectColorTheme(ev.subject, ev.title);
+                                const isDimmed =
+                                  weekSubjectFilter !== null &&
+                                  (ev.subject || ev.title) !== weekSubjectFilter;
                                 return (
-                                  <div key={ev.id} className={`rounded-xl p-2.5 ${k.tint}`}>
-                                    <div className="text-xs font-extrabold leading-snug text-[var(--text-primary)]">
-                                      {ev.title}
+                                  <div
+                                    key={ev.id}
+                                    className={`rounded-xl p-2.5 transition-opacity duration-200 ${subjectTheme.tint} ${
+                                      isDimmed ? 'opacity-25' : 'opacity-100'
+                                    }`}
+                                  >
+                                    <div className="flex items-start gap-1.5">
+                                      <SubjectIcon
+                                        subject={ev.subject || ev.title}
+                                        size={14}
+                                        className={`mt-0.5 shrink-0 ${subjectTheme.accentText}`}
+                                      />
+                                      <div className="text-xs font-extrabold leading-snug text-[var(--text-primary)]">
+                                        {ev.title}
+                                      </div>
                                     </div>
                                     {ev.courseCode && (
                                       <div className="mt-1 text-xs font-medium text-[var(--text-muted)]">
@@ -643,7 +794,9 @@ export function CalendarView({
                                       </div>
                                     )}
                                     {ev.location && (
-                                      <div className="mt-1 flex items-center gap-1 text-xs font-bold text-blue-900 dark:text-sky-200">
+                                      <div
+                                        className={`mt-1 flex items-center gap-1 text-xs font-bold ${subjectTheme.accentText}`}
+                                      >
                                         <MapPin size={12} className="shrink-0" />
                                         <span>Phòng {ev.location}</span>
                                       </div>
@@ -664,7 +817,7 @@ export function CalendarView({
                                         href={ev.gcalLink || buildGoogleCalendarAddUrl(ev)}
                                         target="_blank"
                                         rel="noreferrer"
-                                        className="inline-flex items-center gap-1 text-xs font-bold text-blue-800 hover:underline dark:text-sky-300"
+                                        className={`inline-flex items-center gap-1 text-xs font-bold hover:underline ${subjectTheme.accentText}`}
                                       >
                                         {ev.gcalLink ? 'GCal' : '+ GCal'}
                                         <ArrowUpRight size={12} />
