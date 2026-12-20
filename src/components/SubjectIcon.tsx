@@ -1,8 +1,14 @@
 import {
+  Baby,
   BookOpen,
+  Brain,
   ClipboardList,
+  Droplets,
   GraduationCap,
+  Landmark,
   Languages,
+  Laptop,
+  Leaf,
   Microscope,
   Palette,
   Pill,
@@ -19,21 +25,34 @@ export function SubjectIcon({
   size?: number;
   className?: string;
 }) {
-  const Icon = subject.includes('Dược')
+  const s = subject.toLocaleLowerCase('vi');
+  const Icon = s.includes('dược')
     ? Pill
-    : subject.includes('hình ảnh')
+    : s.includes('hình ảnh') || s.includes('cđha')
     ? ScanLine
-    : subject.includes('Giải phẫu')
+    : s.includes('giải phẫu')
     ? Microscope
-    : subject.includes('Nội')
+    : s.includes('nội') || s.includes('ngoại')
     ? Stethoscope
-    : subject.includes('Destination') || subject.includes('Vstep')
+    : s.includes('môi trường')
+    ? Leaf
+    : s.includes('hành vi') || s.includes('gdsk') || s.includes('tâm thần')
+    ? Brain
+    : s.includes('huyết học')
+    ? Droplets
+    : s.includes('tin học')
+    ? Laptop
+    : s.includes('lịch sử đảng') || s.includes('tư tưởng')
+    ? Landmark
+    : s.includes('phụ sản') || s.includes('nhi')
+    ? Baby
+    : s.includes('destination') || s.includes('vstep')
     ? Languages
-    : subject.includes('Kỹ năng')
+    : s.includes('kỹ năng')
     ? Palette
-    : subject.includes('lặt vặt')
+    : s.includes('lặt vặt')
     ? ClipboardList
-    : subject.includes('Sinh lý')
+    : s.includes('sinh lý')
     ? GraduationCap
     : BookOpen;
 

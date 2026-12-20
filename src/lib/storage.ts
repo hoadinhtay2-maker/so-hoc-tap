@@ -477,6 +477,7 @@ export function loadAppState(): AppState {
       guides: Array.isArray(parsed.guides) ? parsed.guides : fallback.guides,
       sync: { ...fallback.sync, ...(parsed.sync || {}) },
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
+      heroCoverUrl: typeof parsed.heroCoverUrl === 'string' ? parsed.heroCoverUrl : undefined,
     };
   } catch {
     return createDefaultState();

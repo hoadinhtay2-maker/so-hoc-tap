@@ -277,6 +277,14 @@ export default function App() {
     [guardWritable, updateState, showToast]
   );
 
+  const handleUpdateHeroCover = useCallback(
+    (heroCoverUrl?: string) => {
+      setState((prev) => ({ ...prev, heroCoverUrl }));
+      showToast(heroCoverUrl ? 'Đã cập nhật ảnh nền Hero!' : 'Đã khôi phục ảnh nền mặc định');
+    },
+    [showToast]
+  );
+
   const handleAddEvent = useCallback(
     (ev: StudyEvent) => {
       if (!guardWritable()) return;
@@ -719,11 +727,13 @@ export default function App() {
           <DashboardView
             semesterLabel={displayedSemesterLabel}
             isArchivePreview={isArchivePreview}
+            heroCoverUrl={state.heroCoverUrl}
             lessons={displayedLessons}
             events={displayedEvents}
             sessions={displayedSessions}
             goals={displayedGoals}
             onUpdateGoals={handleUpdateGoals}
+            onUpdateHeroCover={handleUpdateHeroCover}
             onOpenLesson={setEditingLesson}
             onReviewDone={handleReviewDone}
             onStartPomodoroForLesson={handleStartPomodoro}

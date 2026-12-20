@@ -128,4 +128,5 @@ export interface AppState {
   guides: SubjectGuide[];
   sync: SyncConfig;
   theme: 'light' | 'dark';
+  heroCoverUrl?: string;
 }

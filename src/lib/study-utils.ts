@@ -63,11 +63,13 @@ export function isPractical(subject: string): boolean {
 export type HueName = 'green' | 'amber' | 'blue' | 'cyan' | 'rose' | 'slate';
 
 export function subjectHue(subject: string): HueName {
-  if (subject.includes('Dược')) return 'green';
-  if (subject.includes('hình ảnh')) return 'amber';
-  if (subject.includes('Giải phẫu')) return 'blue';
-  if (subject.includes('Nội')) return 'cyan';
-  if (subject.includes('Destination') || subject.includes('Vstep')) return 'rose';
+  const s = subject.toLocaleLowerCase('vi');
+  if (s.includes('dược') || s.includes('môi trường')) return 'green';
+  if (s.includes('hình ảnh') || s.includes('lịch sử đảng')) return 'amber';
+  if (s.includes('giải phẫu') || s.includes('tin học')) return 'blue';
+  if (s.includes('nội') || s.includes('hành vi') || s.includes('gdsk')) return 'cyan';
+  if (s.includes('huyết học') || s.includes('phụ sản') || s.includes('destination') || s.includes('vstep'))
+    return 'rose';
   return 'slate';
 }
 

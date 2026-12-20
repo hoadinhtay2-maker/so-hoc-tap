@@ -541,7 +541,7 @@ export function CalendarView({
                 Thời khóa biểu tuần · {formatShortDateVN(weekMonday)} – {formatDateVN(weekEnd)}
               </h2>
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                Khung giờ chuẩn: Tiết 1–2 (`07:30–09:10`) · Tiết 3–4 (`09:30–11:10`) · Tiết 5–6 (`13:30–15:10`) · Tiết 7–8 (`15:30–17:10`).
+                Khung giờ chuẩn: Tiết 1–2 (07:30–09:10) · Tiết 3–4 (09:30–11:10) · Tiết 5–6 (13:30–15:10) · Tiết 7–8 (15:30–17:10).
               </p>
             </div>
 
