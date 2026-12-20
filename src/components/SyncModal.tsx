@@ -8,6 +8,7 @@ import {
   Database,
   Download,
   ExternalLink,
+  Link2,
   RotateCcw,
   Upload,
   X,
@@ -44,7 +45,26 @@ export function SyncModal({
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedMagicLink, setCopiedMagicLink] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const isValidAppsScriptUrl =
+    url.trim().startsWith('https://script.google.com/macros/s/') &&
+    url.trim().endsWith('/exec');
+
+  const copyMagicConnectLink = () => {
+    const clean = url.trim();
+    if (!clean) return;
+    const base = `${window.location.origin}${window.location.pathname}`;
+    const magic = `${base}#connect=${encodeURIComponent(clean)}`;
+    navigator.clipboard
+      ?.writeText(magic)
+      .then(() => {
+        setCopiedMagicLink(true);
+        setTimeout(() => setCopiedMagicLink(false), 3000);
+      })
+      .catch(() => {});
+  };
 
   async function handleTestAndSyncCalendar() {
     const clean = url.trim();
@@ -210,6 +230,17 @@ export function SyncModal({
               <CloudDownload size={15} />
               Tải từ Sheet
             </button>
+            {isValidAppsScriptUrl && (
+              <button
+                type="button"
+                onClick={copyMagicConnectLink}
+                className="btn-liquid-glass !text-xs !text-blue-800 dark:!text-sky-300"
+                title="Tạo link 1 chạm để tự lưu URL đồng bộ sang điện thoại hoặc trình duyệt khác mà không lộ lên GitHub"
+              >
+                <Link2 size={15} />
+                {copiedMagicLink ? 'Đã chép link kết nối 1 chạm!' : 'Chép link kết nối 1 chạm'}
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-muted)]">

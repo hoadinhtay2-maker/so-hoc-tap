@@ -91,6 +91,37 @@ export default function App() {
     saveAppState(state);
   }, [state]);
 
+  // 1-Click Magic Auto-Connect Link (#connect=https%3A%2F%2Fscript.google.com%2Fmacros%2Fs%2F...%2Fexec)
+  useEffect(() => {
+    const applyHashConnect = () => {
+      const hash = window.location.hash || '';
+      if (!hash.includes('connect=')) return;
+      const params = new URLSearchParams(hash.replace(/^#/, ''));
+      const rawUrl = (params.get('connect') || '').trim();
+      if (
+        !rawUrl ||
+        !rawUrl.startsWith('https://script.google.com/macros/s/') ||
+        !rawUrl.endsWith('/exec')
+      ) {
+        return;
+      }
+      // Immediately clear secret URL from address bar & history
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      setState((prev) => ({
+        ...prev,
+        sync: {
+          ...prev.sync,
+          appsScriptUrl: rawUrl,
+        },
+      }));
+      showToast('Đã lưu tự động URL Đồng bộ vào trình duyệt! Đang kéo lịch Google Calendar...');
+    };
+
+    applyHashConnect();
+    window.addEventListener('hashchange', applyHashConnect);
+    return () => window.removeEventListener('hashchange', applyHashConnect);
+  }, [showToast]);
+
   const syncTimeout = useRef<number | null>(null);
   const triggerAutoSync = useCallback((nextState: AppState) => {
     if (!nextState.sync.autoSync || !nextState.sync.appsScriptUrl) return;
