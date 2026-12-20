@@ -409,16 +409,16 @@ export function CalendarView({
   ];
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-6">
       {/* Top Toolbar & Google Calendar Sync Bar */}
-      <section className="glass-surface px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2.5">
+      <section className="glass-surface p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <div className="glass-rail inline-flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setViewMode('week')}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                   viewMode === 'week'
                     ? 'seg-active'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -430,7 +430,7 @@ export function CalendarView({
               <button
                 type="button"
                 onClick={() => setViewMode('month')}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                   viewMode === 'month'
                     ? 'seg-active'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -441,30 +441,30 @@ export function CalendarView({
               </button>
             </div>
 
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/16 px-2.5 py-1 text-xs font-bold text-emerald-900 dark:text-emerald-200">
-              <CheckCircle2 size={13} />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/16 px-3 py-1 text-xs font-bold text-emerald-900 dark:text-emerald-200">
+              <CheckCircle2 size={14} />
               Đã đồng bộ {syncedCount} lịch với Google Calendar
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <a
               href={gcalWeekUrl}
               target="_blank"
               rel="noreferrer"
-              className="btn-liquid-glass !px-2.5 !py-1 !text-xs"
+              className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
             >
               Mở Google Calendar
-              <ExternalLink size={12} />
+              <ExternalLink size={13} />
             </a>
 
             <button
               type="button"
               onClick={() => exportEventsAsICS(events)}
-              className="btn-liquid-glass !px-2.5 !py-1 !text-xs"
+              className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
               title="Xuất toàn bộ lịch ra file .ics chuẩn Google Calendar / Apple Calendar"
             >
-              <Download size={12} />
+              <Download size={13} />
               Xuất .ics
             </button>
 
@@ -472,19 +472,19 @@ export function CalendarView({
               type="button"
               disabled={syncingGcal}
               onClick={handleGCalAppsScriptSync}
-              className="btn-liquid-glass !px-2.5 !py-1 !text-xs"
+              className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
               title="Đồng bộ 2 chiều Google Calendar qua Google Apps Script"
             >
-              <RefreshCw size={12} className={syncingGcal ? 'animate-spin' : ''} />
+              <RefreshCw size={13} className={syncingGcal ? 'animate-spin' : ''} />
               {syncingGcal ? 'Đang đồng bộ...' : 'Đồng bộ GCal'}
             </button>
 
             <button
               type="button"
               onClick={() => setShowAddForm((v) => !v)}
-              className="btn-liquid-primary !px-3 !py-1.5 !text-xs"
+              className="btn-liquid-primary !px-3.5 !py-1.5 !text-xs"
             >
-              {showAddForm ? <X size={13} /> : <Plus size={13} />}
+              {showAddForm ? <X size={14} /> : <Plus size={14} />}
               {showAddForm ? 'Đóng form' : 'Thêm lịch'}
             </button>
           </div>
@@ -630,17 +630,17 @@ export function CalendarView({
         )}
       </section>
 
-      {/* VIEW 1: Compact Viewport-Fit Weekly University Timetable Grid */}
+      {/* VIEW 1: Weekly University Timetable Grid */}
       {viewMode === 'week' ? (
-        <section className="glass-surface overflow-hidden p-3.5 sm:p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <h2 className="text-sm font-extrabold text-[var(--text-primary)] sm:text-base">
+        <section className="glass-surface overflow-hidden p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-extrabold text-[var(--text-primary)]">
                 Thời khóa biểu tuần · {formatShortDateVN(weekMonday)} – {formatDateVN(weekEnd)}
               </h2>
-              <span className="text-xs text-[var(--text-muted)]">
-                T1–2 (07:30–09:10) · T3–4 (09:30–11:10) · T5–6 (13:30–15:10) · T7–8 (15:30–17:10)
-              </span>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                Khung giờ chuẩn: Tiết 1–2 (07:30–09:10) · Tiết 3–4 (09:30–11:10) · Tiết 5–6 (13:30–15:10) · Tiết 7–8 (15:30–17:10).
+              </p>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -650,32 +650,32 @@ export function CalendarView({
                   setWeekSubjectFilter(null);
                   setWeekMonday(pickInitialWeekMonday(events, today));
                 }}
-                className="btn-liquid-glass !px-2.5 !py-1 !text-xs"
+                className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
               >
                 Tuần lịch học
               </button>
               <button
                 type="button"
                 onClick={() => setWeekMonday((w) => addDaysISO(w, -7))}
-                className="btn-liquid-glass !h-7 !w-7 !p-0"
+                className="btn-liquid-glass !h-8 !w-8 !p-0"
                 aria-label="Tuần trước"
               >
-                <ChevronLeft size={14} />
+                <ChevronLeft size={15} />
               </button>
               <button
                 type="button"
                 onClick={() => setWeekMonday((w) => addDaysISO(w, 7))}
-                className="btn-liquid-glass !h-7 !w-7 !p-0"
+                className="btn-liquid-glass !h-8 !w-8 !p-0"
                 aria-label="Tuần sau"
               >
-                <ChevronRight size={14} />
+                <ChevronRight size={15} />
               </button>
             </div>
           </div>
 
-          {/* Compact Interactive Subject Color Legend Strip */}
+          {/* Interactive Subject Color Legend Strip */}
           {weekSubjects.length > 0 && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <div className="mt-4 flex flex-wrap items-center gap-2">
               {weekSubjects.map(({ subject: sub, theme }) => {
                 const active = weekSubjectFilter === sub;
                 const dimmed = weekSubjectFilter !== null && !active;
@@ -684,7 +684,7 @@ export function CalendarView({
                     key={sub}
                     type="button"
                     onClick={() => setWeekSubjectFilter((cur) => (cur === sub ? null : sub))}
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
                       theme.pill
                     } ${active ? 'ring-2 ring-blue-600/60' : ''} ${dimmed ? 'opacity-45 hover:opacity-80' : ''}`}
                     title={active ? 'Bấm để hiện lại tất cả các môn' : `Chỉ nổi bật môn ${sub}`}
@@ -699,7 +699,7 @@ export function CalendarView({
                 <button
                   type="button"
                   onClick={() => setWeekSubjectFilter(null)}
-                  className="inline-flex items-center gap-1 rounded-full bg-black/6 px-2.5 py-0.5 text-xs font-bold text-[var(--text-secondary)] hover:bg-black/10 dark:bg-white/10"
+                  className="inline-flex items-center gap-1 rounded-full bg-black/6 px-2.5 py-1 text-xs font-bold text-[var(--text-secondary)] hover:bg-black/10 dark:bg-white/10"
                 >
                   <X size={12} />
                   Hiện tất cả
@@ -708,163 +708,141 @@ export function CalendarView({
             </div>
           )}
 
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[840px] border-collapse text-left lg:table-fixed">
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full min-w-[960px] border-collapse text-left">
               <thead>
                 <tr className="border-y border-[var(--glass-border-subtle)] bg-sky-500/8">
-                  <th className="w-[70px] px-2 py-2 text-xs font-extrabold text-[var(--text-secondary)]">
+                  <th className="w-24 px-3 py-3 text-xs font-extrabold text-[var(--text-secondary)]">
                     Ca học
                   </th>
                   {weekDays.map((day) => (
                     <th
                       key={day.iso}
-                      className={`px-1.5 py-2 text-center text-xs font-extrabold ${
+                      className={`px-2.5 py-3 text-center text-xs font-extrabold ${
                         day.isToday
                           ? 'bg-blue-600/12 text-blue-900 dark:text-sky-200'
                           : 'text-[var(--text-primary)]'
                       }`}
                     >
-                      <span className="block leading-tight">{day.label}</span>
-                      <span className="block text-xs font-medium text-[var(--text-muted)]">
-                        {formatShortDateVN(day.iso)}
-                      </span>
+                      <div>{day.label}</div>
+                      <div className="mt-0.5 text-xs font-medium text-[var(--text-muted)]">
+                        {day.shortDate}
+                      </div>
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--glass-border-subtle)]">
-                {sessionRows.map((slot) => {
-                  const rowHasAny = weekDays.some((day) =>
-                    (dayMap.get(day.iso)?.events || []).some(
-                      (e) => getSessionSlot(e.time) === slot.key
-                    )
-                  );
-                  return (
-                    <tr key={slot.key} className="align-top">
-                      <td className="border-r border-[var(--glass-border-subtle)] px-2 py-2.5">
-                        <div className="text-xs font-extrabold text-[var(--text-primary)]">
-                          {slot.label}
-                        </div>
-                        <div className="text-xs text-[var(--text-muted)]">{slot.sub}</div>
-                      </td>
-                      {weekDays.map((day) => {
-                        const items = (dayMap.get(day.iso)?.events || []).filter(
-                          (e) => getSessionSlot(e.time) === slot.key
-                        );
-                        return (
-                          <td
-                            key={day.iso}
-                            className={`border-r border-[var(--glass-border-subtle)] p-1.5 last:border-r-0 ${
-                              day.isToday ? 'bg-blue-500/[0.04]' : ''
-                            }`}
-                          >
-                            {items.length > 0 ? (
-                              <div className="space-y-1.5">
-                                {items.map((ev) => {
-                                  const subjectTheme = getSubjectColorTheme(ev.subject, ev.title);
-                                  const isDimmed =
-                                    weekSubjectFilter !== null &&
-                                    (ev.subject || ev.title) !== weekSubjectFilter;
-                                  const shortPeriod = ev.period
-                                    ? ev.period.replace(/\s*\((Sáng|Chiều|Tối)\)/i, '').replace(/Tiết:\s*/i, 'T').replace(/Tiết\s*/i, 'T')
-                                    : '';
-                                  return (
-                                    <div
-                                      key={ev.id}
-                                      className={`rounded-xl px-2 py-1.5 transition-opacity duration-200 ${subjectTheme.tint} ${
-                                        isDimmed ? 'opacity-25' : 'opacity-100'
-                                      }`}
-                                    >
-                                      <div className="flex items-start gap-1">
-                                        <SubjectIcon
-                                          subject={ev.subject || ev.title}
-                                          size={13}
-                                          className={`mt-0.5 shrink-0 ${subjectTheme.accentText}`}
-                                        />
-                                        <div className="text-xs font-extrabold leading-tight text-[var(--text-primary)]">
-                                          {ev.title}
-                                        </div>
-                                      </div>
-
-                                      {ev.courseCode && (
-                                        <div className="mt-0.5 truncate text-xs text-[var(--text-muted)]" title={ev.courseCode}>
-                                          {ev.courseCode}
-                                        </div>
-                                      )}
-
-                                      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-semibold text-[var(--text-secondary)]">
-                                        <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
-                                          <Clock3 size={11} className="shrink-0" />
-                                          {ev.time}
-                                          {ev.endTime ? `–${ev.endTime}` : ''}
-                                        </span>
-                                        {shortPeriod && (
-                                          <span className="text-xs font-medium text-[var(--text-muted)]">
-                                            · {shortPeriod}
-                                          </span>
-                                        )}
-                                      </div>
-
-                                      {ev.location && (
-                                        <div
-                                          className={`mt-0.5 flex items-center gap-0.5 text-xs font-bold ${subjectTheme.accentText}`}
-                                        >
-                                          <MapPin size={11} className="shrink-0" />
-                                          <span>Phòng {ev.location}</span>
-                                        </div>
-                                      )}
-
-                                      {ev.instructor && (
-                                        <div
-                                          className="mt-0.5 flex items-start gap-1 text-xs leading-tight text-[var(--text-muted)]"
-                                          title={ev.instructor}
-                                        >
-                                          <UserRound size={11} className="mt-0.5 shrink-0" />
-                                          <span className="line-clamp-2">{ev.instructor}</span>
-                                        </div>
-                                      )}
-
-                                      {ev.note && !ev.note.startsWith('Lịch học lý thuyết') && (
-                                        <div
-                                          className="mt-0.5 line-clamp-2 text-xs leading-tight text-[var(--text-secondary)]"
-                                          title={ev.note}
-                                        >
-                                          {ev.note}
-                                        </div>
-                                      )}
-
-                                      <div className="mt-1.5 flex items-center justify-between gap-1 border-t border-[var(--glass-border-subtle)] pt-1">
-                                        <a
-                                          href={ev.gcalLink || buildGoogleCalendarAddUrl(ev)}
-                                          target="_blank"
-                                          rel="noreferrer"
-                                          className={`inline-flex items-center gap-0.5 text-xs font-bold hover:underline ${subjectTheme.accentText}`}
-                                        >
-                                          {ev.gcalLink ? 'GCal' : '+ GCal'}
-                                          <ArrowUpRight size={11} />
-                                        </a>
-                                        <button
-                                          type="button"
-                                          onClick={() => onDeleteEvent(ev.id)}
-                                          className="rounded p-0.5 text-[var(--text-muted)] hover:text-rose-700"
-                                          title="Xóa buổi này"
-                                        >
-                                          <Trash2 size={11} />
-                                        </button>
+                {sessionRows.map((slot) => (
+                  <tr key={slot.key} className="align-top">
+                    <td className="border-r border-[var(--glass-border-subtle)] px-3 py-4">
+                      <div className="text-xs font-extrabold text-[var(--text-primary)]">
+                        {slot.label}
+                      </div>
+                      <div className="mt-0.5 text-xs text-[var(--text-muted)]">{slot.sub}</div>
+                    </td>
+                    {weekDays.map((day) => {
+                      const items = (dayMap.get(day.iso)?.events || []).filter(
+                        (e) => getSessionSlot(e.time) === slot.key
+                      );
+                      return (
+                        <td
+                          key={day.iso}
+                          className={`min-w-[135px] border-r border-[var(--glass-border-subtle)] p-2 last:border-r-0 ${
+                            day.isToday ? 'bg-blue-500/[0.04]' : ''
+                          }`}
+                        >
+                          {items.length > 0 ? (
+                            <div className="space-y-2">
+                              {items.map((ev) => {
+                                const subjectTheme = getSubjectColorTheme(ev.subject, ev.title);
+                                const isDimmed =
+                                  weekSubjectFilter !== null &&
+                                  (ev.subject || ev.title) !== weekSubjectFilter;
+                                return (
+                                  <div
+                                    key={ev.id}
+                                    className={`rounded-xl p-2.5 transition-opacity duration-200 ${subjectTheme.tint} ${
+                                      isDimmed ? 'opacity-25' : 'opacity-100'
+                                    }`}
+                                  >
+                                    <div className="flex items-start gap-1.5">
+                                      <SubjectIcon
+                                        subject={ev.subject || ev.title}
+                                        size={14}
+                                        className={`mt-0.5 shrink-0 ${subjectTheme.accentText}`}
+                                      />
+                                      <div className="text-xs font-extrabold leading-snug text-[var(--text-primary)]">
+                                        {ev.title}
                                       </div>
                                     </div>
-                                  );
-                                })}
-                              </div>
-                            ) : (
-                              <div className={rowHasAny ? 'h-10' : 'h-7'} />
-                            )}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
+                                    {ev.courseCode && (
+                                      <div className="mt-1 text-xs font-medium text-[var(--text-muted)]">
+                                        {ev.courseCode}
+                                      </div>
+                                    )}
+                                    <div className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-[var(--text-secondary)]">
+                                      <Clock3 size={12} className="shrink-0" />
+                                      <span>
+                                        {ev.time}
+                                        {ev.endTime ? `–${ev.endTime}` : ''}
+                                      </span>
+                                    </div>
+                                    {ev.period && (
+                                      <div className="mt-0.5 text-xs text-[var(--text-muted)]">
+                                        {ev.period}
+                                      </div>
+                                    )}
+                                    {ev.location && (
+                                      <div
+                                        className={`mt-1 flex items-center gap-1 text-xs font-bold ${subjectTheme.accentText}`}
+                                      >
+                                        <MapPin size={12} className="shrink-0" />
+                                        <span>Phòng {ev.location}</span>
+                                      </div>
+                                    )}
+                                    {ev.instructor && (
+                                      <div className="mt-1 flex items-start gap-1 text-xs text-[var(--text-muted)]">
+                                        <UserRound size={12} className="mt-0.5 shrink-0" />
+                                        <span className="leading-snug">{ev.instructor}</span>
+                                      </div>
+                                    )}
+                                    {ev.note && !ev.note.startsWith('Lịch học lý thuyết') && (
+                                      <div className="mt-1 text-xs leading-snug text-[var(--text-secondary)]">
+                                        {ev.note}
+                                      </div>
+                                    )}
+                                    <div className="mt-2 flex items-center justify-between gap-1 border-t border-[var(--glass-border-subtle)] pt-1.5">
+                                      <a
+                                        href={ev.gcalLink || buildGoogleCalendarAddUrl(ev)}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className={`inline-flex items-center gap-1 text-xs font-bold hover:underline ${subjectTheme.accentText}`}
+                                      >
+                                        {ev.gcalLink ? 'GCal' : '+ GCal'}
+                                        <ArrowUpRight size={12} />
+                                      </a>
+                                      <button
+                                        type="button"
+                                        onClick={() => onDeleteEvent(ev.id)}
+                                        className="rounded p-0.5 text-[var(--text-muted)] hover:text-rose-700"
+                                        title="Xóa buổi này"
+                                      >
+                                        <Trash2 size={12} />
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <div className="h-14" />
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
