@@ -118,7 +118,7 @@ export function LessonModal({
         {mode === 'detail' ? (
           <form onSubmit={handleSubmit}>
             {/* Tinted Liquid Hero */}
-            <div className="relative border-b border-[var(--glass-border-subtle)] bg-gradient-to-br from-blue-500/12 via-transparent to-teal-400/10 p-6 sm:p-7">
+            <div className="relative border-b border-[var(--glass-border-subtle)] bg-gradient-to-br from-sky-500/12 via-transparent to-teal-400/10 p-6 sm:p-7">
               <button
                 type="button"
                 onClick={onClose}
@@ -139,10 +139,10 @@ export function LessonModal({
                     <span className="text-xs font-bold tracking-wide text-[var(--text-secondary)]">
                       {subjectGroup(lesson.subject)}
                     </span>
-                    <span className="rounded-full bg-white/60 px-2 py-0.5 text-[10.5px] font-semibold text-[var(--text-muted)] dark:bg-white/10">
+                    <span className="rounded-full bg-black/5 px-2.5 py-0.5 text-xs font-semibold text-[var(--text-secondary)] dark:bg-white/10">
                       {isPractical(lesson.subject) ? 'Thực tập (TT.)' : 'Lý thuyết'}
                     </span>
-                    <span className="rounded-full bg-indigo-500/14 px-2 py-0.5 text-[10.5px] font-bold text-indigo-700 dark:text-indigo-300">
+                    <span className="rounded-full bg-sky-500/16 px-2.5 py-0.5 text-xs font-bold text-sky-900 dark:text-sky-200">
                       {priorityLabel(lesson.priority)}
                     </span>
                   </div>
@@ -157,10 +157,10 @@ export function LessonModal({
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
                       lesson.status === 'Finish'
-                        ? 'bg-emerald-500/16 text-emerald-700 dark:text-emerald-300'
+                        ? 'bg-emerald-500/16 text-emerald-900 dark:text-emerald-200'
                         : lesson.status === 'Đang học'
-                        ? 'bg-blue-500/16 text-blue-700 dark:text-blue-300'
-                        : 'bg-amber-500/16 text-amber-700 dark:text-amber-300'
+                        ? 'bg-blue-500/16 text-blue-900 dark:text-sky-200'
+                        : 'bg-amber-500/18 text-amber-900 dark:text-amber-200'
                     }`}
                   >
                     {lesson.status === 'Finish' ? <Check size={13} /> : <Clock3 size={13} />}
@@ -190,29 +190,29 @@ export function LessonModal({
               </div>
             </div>
 
-            {/* 3-column Dates Bar */}
-            <div className="grid grid-cols-1 gap-3 border-b border-[var(--glass-border-subtle)] px-6 py-4 sm:grid-cols-3">
-              <div className="glass-tile flex items-center gap-3 p-3">
-                <CalendarDays size={18} className="shrink-0 text-blue-600 dark:text-blue-400" />
+            {/* 3-column Dates Bar (Hairline divided, no nested boxes) */}
+            <div className="grid grid-cols-1 divide-y divide-[var(--glass-border-subtle)] border-b border-[var(--glass-border-subtle)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <div className="flex items-center gap-3 px-6 py-4">
+                <CalendarDays size={18} className="shrink-0 text-blue-700 dark:text-sky-400" />
                 <div>
-                  <div className="text-[11px] text-[var(--text-muted)]">Ngày học</div>
+                  <div className="text-xs text-[var(--text-muted)]">Ngày học</div>
                   <div className="text-xs font-bold text-[var(--text-primary)]">
                     {formatDateVN(lesson.studyDate)}
                   </div>
                 </div>
               </div>
-              <div className="glass-tile flex items-center gap-3 p-3">
+              <div className="flex items-center gap-3 px-6 py-4">
                 <Clock3
                   size={18}
                   className={`shrink-0 ${
-                    late ? 'text-amber-600 dark:text-amber-400' : 'text-indigo-500'
+                    late ? 'text-amber-800 dark:text-amber-300' : 'text-teal-700 dark:text-teal-300'
                   }`}
                 />
                 <div>
-                  <div className="text-[11px] text-[var(--text-muted)]">Mốc 7 ngày / SRS kế tiếp</div>
+                  <div className="text-xs text-[var(--text-muted)]">Mốc 7 ngày / SRS kế tiếp</div>
                   <div
                     className={`text-xs font-bold ${
-                      late ? 'text-amber-600 dark:text-amber-400' : 'text-[var(--text-primary)]'
+                      late ? 'text-amber-800 dark:text-amber-300' : 'text-[var(--text-primary)]'
                     }`}
                   >
                     {formatDateVN(nextSRS || due7)}
@@ -220,10 +220,10 @@ export function LessonModal({
                   </div>
                 </div>
               </div>
-              <div className="glass-tile flex items-center gap-3 p-3">
-                <CheckCheck size={18} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <div className="flex items-center gap-3 px-6 py-4">
+                <CheckCheck size={18} className="shrink-0 text-emerald-800 dark:text-emerald-300" />
                 <div>
-                  <div className="text-[11px] text-[var(--text-muted)]">Ngày hoàn thành</div>
+                  <div className="text-xs text-[var(--text-muted)]">Ngày hoàn thành</div>
                   <div className="text-xs font-bold text-[var(--text-primary)]">
                     {lesson.completedDate
                       ? formatDateVN(lesson.completedDate)
@@ -243,14 +243,14 @@ export function LessonModal({
                 <section>
                   <div className="flex items-center justify-between">
                     <h3 className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
-                      <LinkIcon size={16} className="text-blue-600 dark:text-blue-400" />
+                      <LinkIcon size={16} className="text-blue-700 dark:text-sky-400" />
                       Tài liệu & Video bài giảng
                     </h3>
                     <span className="text-xs text-[var(--text-muted)]">{links.length} liên kết</span>
                   </div>
 
                   {links.length > 0 ? (
-                    <div className="mt-3 space-y-2.5">
+                    <div className="mt-2.5 divide-y divide-[var(--glass-border-subtle)]">
                       {links.map((url, idx) => {
                         let host = 'Tài liệu';
                         try {
@@ -260,7 +260,7 @@ export function LessonModal({
                         }
                         const ytId = extractYouTubeId(url);
                         return (
-                          <div key={idx} className="glass-tile p-3">
+                          <div key={idx} className="py-3 first:pt-1">
                             <div className="flex items-center justify-between gap-3">
                               <a
                                 href={url}
@@ -268,14 +268,16 @@ export function LessonModal({
                                 rel="noreferrer"
                                 className="flex min-w-0 flex-1 items-center gap-3"
                               >
-                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/14 text-blue-600 dark:text-blue-400">
+                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/14 text-blue-800 dark:text-sky-300">
                                   {ytId ? <Video size={18} /> : <FileText size={18} />}
                                 </span>
                                 <div className="min-w-0">
-                                  <div className="truncate text-xs font-bold text-[var(--text-primary)] hover:text-blue-600 dark:hover:text-blue-400">
-                                    {ytId ? `Video bài giảng ${links.length > 1 ? idx + 1 : ''}` : `Tài liệu ${links.length > 1 ? idx + 1 : ''}`}
+                                  <div className="truncate text-sm font-bold text-[var(--text-primary)] hover:text-blue-700 dark:hover:text-sky-300">
+                                    {ytId
+                                      ? `Video bài giảng ${links.length > 1 ? idx + 1 : ''}`
+                                      : `Tài liệu ${links.length > 1 ? idx + 1 : ''}`}
                                   </div>
-                                  <div className="truncate text-[11px] text-[var(--text-muted)]">
+                                  <div className="truncate text-xs text-[var(--text-muted)]">
                                     {host}
                                   </div>
                                 </div>
@@ -287,7 +289,7 @@ export function LessonModal({
                                     onClick={() =>
                                       setPreviewVideoId((cur) => (cur === ytId ? null : ytId))
                                     }
-                                    className="rounded-full bg-rose-500/14 px-2.5 py-1 text-[11px] font-bold text-rose-600 transition hover:bg-rose-500/24 dark:text-rose-300"
+                                    className="rounded-full bg-rose-500/14 px-3 py-1 text-xs font-bold text-rose-800 transition hover:bg-rose-500/24 dark:text-rose-200"
                                   >
                                     {previewVideoId === ytId ? 'Ẩn video' : 'Xem ngay'}
                                   </button>
@@ -296,7 +298,7 @@ export function LessonModal({
                                   href={url}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="rounded-full bg-white/50 p-1.5 text-[var(--text-secondary)] hover:text-blue-600 dark:bg-white/10"
+                                  className="rounded-full bg-black/5 p-1.5 text-[var(--text-secondary)] hover:text-blue-700 dark:bg-white/10"
                                   title="Mở tab mới"
                                 >
                                   <ArrowUpRight size={14} />
@@ -305,7 +307,7 @@ export function LessonModal({
                             </div>
 
                             {ytId && previewVideoId === ytId && (
-                              <div className="mt-3 overflow-hidden rounded-xl border border-[var(--glass-border-subtle)] bg-black">
+                              <div className="mt-3 overflow-hidden rounded-xl bg-black">
                                 <iframe
                                   className="aspect-video w-full"
                                   src={`https://www.youtube.com/embed/${ytId}`}
@@ -320,15 +322,15 @@ export function LessonModal({
                       })}
                     </div>
                   ) : (
-                    <div className="glass-tile mt-3 flex flex-col items-center p-5 text-center">
-                      <FileText size={22} className="text-[var(--text-muted)]" />
+                    <div className="mt-3 rounded-2xl border border-dashed border-[var(--glass-border-subtle)] p-5 text-center">
+                      <FileText size={22} className="mx-auto text-[var(--text-muted)]" />
                       <p className="mt-2 text-xs text-[var(--text-secondary)]">
                         {lesson.links || 'Chưa có liên kết bài giảng đính kèm.'}
                       </p>
                       <button
                         type="button"
                         onClick={() => setMode('form')}
-                        className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400"
+                        className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-blue-800 dark:text-sky-300"
                       >
                         <Plus size={13} />
                         Thêm liên kết tài liệu
@@ -338,22 +340,22 @@ export function LessonModal({
                 </section>
 
                 {/* Spaced Repetition Progress */}
-                <section className="glass-tile p-4">
+                <section className="border-t border-[var(--glass-border-subtle)] pt-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
-                      <BrainCircuit size={16} className="text-indigo-600 dark:text-indigo-400" />
+                      <BrainCircuit size={16} className="text-cyan-800 dark:text-cyan-300" />
                       Chu kỳ Ôn tập ngắt quãng (SRS)
                     </h3>
                     {stage < SRS_INTERVALS.length ? (
                       <button
                         type="button"
                         onClick={handleAdvanceSRS}
-                        className="rounded-full bg-emerald-500/16 px-3 py-1 text-xs font-bold text-emerald-700 transition hover:bg-emerald-500/26 dark:text-emerald-300"
+                        className="rounded-full bg-emerald-500/16 px-3 py-1 text-xs font-bold text-emerald-900 transition hover:bg-emerald-500/26 dark:text-emerald-200"
                       >
                         Đã ôn vòng {stage + 1} ✓
                       </button>
                     ) : (
-                      <span className="rounded-full bg-emerald-500/16 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                      <span className="rounded-full bg-emerald-500/16 px-2.5 py-0.5 text-xs font-bold text-emerald-900 dark:text-emerald-200">
                         Đã ghi nhớ vững!
                       </span>
                     )}
@@ -365,17 +367,17 @@ export function LessonModal({
                       return (
                         <div
                           key={days}
-                          className={`rounded-xl border px-2 py-2 text-center text-xs transition ${
+                          className={`rounded-xl px-2 py-2 text-center text-xs transition ${
                             passed
-                              ? 'border-emerald-500/35 bg-emerald-500/15 font-bold text-emerald-700 dark:text-emerald-300'
+                              ? 'bg-emerald-500/16 font-bold text-emerald-900 dark:text-emerald-200'
                               : current
-                              ? 'border-blue-500/45 bg-blue-500/15 font-bold text-blue-700 dark:text-blue-300'
-                              : 'border-[var(--glass-border-subtle)] text-[var(--text-muted)]'
+                              ? 'bg-blue-500/16 font-bold text-blue-900 dark:text-sky-200'
+                              : 'bg-black/5 text-[var(--text-muted)] dark:bg-white/6'
                           }`}
                         >
                           <div>+{days}d</div>
-                          <div className="mt-0.5 text-[10px]">
-                            {passed ? 'Xong' : current ? 'Hiện tại' : `Vòng ${idx + 1}`}
+                          <div className="mt-0.5 text-xs">
+                            {passed ? 'Xong' : current ? 'Tới hạn' : `V${idx + 1}`}
                           </div>
                         </div>
                       );
@@ -384,9 +386,9 @@ export function LessonModal({
                 </section>
 
                 {/* Notes */}
-                <section>
+                <section className="border-t border-[var(--glass-border-subtle)] pt-5">
                   <h3 className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
-                    <NotebookPen size={16} className="text-teal-600 dark:text-teal-400" />
+                    <NotebookPen size={16} className="text-teal-700 dark:text-teal-300" />
                     Ghi chú học tập của bạn
                   </h3>
                   <textarea
@@ -399,15 +401,14 @@ export function LessonModal({
                 </section>
               </div>
 
-              {/* Right Column: Progress Ring & Quick Learning Controls */}
-              <div className="glass-tile flex flex-col justify-between p-5 md:col-span-5">
+              {/* Right Column: Progress Ring & Quick Learning Controls (Vertical hairline divider) */}
+              <div className="flex flex-col justify-between border-t border-[var(--glass-border-subtle)] pt-5 md:col-span-5 md:border-t-0 md:border-l md:pt-0 md:pl-6">
                 <div>
-                  {/* Conic Progress Ring */}
                   <div
                     className="mx-auto flex h-32 w-32 items-center justify-center rounded-full p-2.5 shadow-inner"
                     style={
                       {
-                        background: `conic-gradient(#3b82f6 ${lesson.progress}%, rgba(148,176,220,0.22) 0)`,
+                        background: `conic-gradient(#0b5ed7 ${lesson.progress}%, rgba(110,142,184,0.22) 0)`,
                       } as CSSProperties
                     }
                   >
@@ -415,13 +416,13 @@ export function LessonModal({
                       <span className="text-2xl font-extrabold text-[var(--text-primary)]">
                         {lesson.progress}%
                       </span>
-                      <span className="text-[10.5px] font-medium text-[var(--text-muted)]">
-                        tiến độ học
+                      <span className="text-xs font-medium text-[var(--text-muted)]">
+                        tiến độ
                       </span>
                     </div>
                   </div>
 
-                  <div className="mt-4 space-y-4">
+                  <div className="mt-5 space-y-4">
                     <label className="block text-xs font-semibold text-[var(--text-secondary)]">
                       Trạng thái bài học
                       <select
@@ -440,7 +441,7 @@ export function LessonModal({
                     <div>
                       <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
                         <span>Mức độ nắm bài</span>
-                        <span className="text-blue-600 dark:text-blue-400">{lesson.progress}%</span>
+                        <span className="text-blue-800 dark:text-sky-300">{lesson.progress}%</span>
                       </div>
                       <input
                         type="range"
@@ -457,10 +458,10 @@ export function LessonModal({
                             key={v}
                             type="button"
                             onClick={() => handleProgress(v)}
-                            className={`rounded-lg px-2 py-1 text-[11px] font-bold transition ${
+                            className={`rounded-lg px-2 py-1 text-xs font-bold transition ${
                               lesson.progress === v
-                                ? 'bg-blue-600 text-white'
-                                : 'bg-white/40 text-[var(--text-secondary)] hover:bg-white/80 dark:bg-white/10'
+                                ? 'bg-blue-700 text-white'
+                                : 'bg-black/5 text-[var(--text-secondary)] hover:bg-black/10 dark:bg-white/10'
                             }`}
                           >
                             {v}%
@@ -469,18 +470,18 @@ export function LessonModal({
                       </div>
                     </div>
 
-                    <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--glass-border-subtle)] bg-white/30 p-3 dark:bg-white/5">
+                    <label className="flex cursor-pointer items-center gap-3 border-t border-[var(--glass-border-subtle)] pt-4">
                       <input
                         type="checkbox"
                         checked={lesson.docs}
                         onChange={(e) => patch({ docs: e.target.checked })}
-                        className="h-4 w-4 accent-emerald-600"
+                        className="h-4 w-4 accent-emerald-700"
                       />
                       <div>
                         <div className="text-xs font-bold text-[var(--text-primary)]">
                           Docs – Minmin
                         </div>
-                        <div className="text-[11px] text-[var(--text-muted)]">
+                        <div className="text-xs text-[var(--text-muted)]">
                           Đã làm tài liệu & rà câu hỏi ôn tập
                         </div>
                       </div>
@@ -492,7 +493,7 @@ export function LessonModal({
                   <button
                     type="button"
                     onClick={() => handleProgress(100)}
-                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-500/35 bg-emerald-500/15 py-2.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-500/25 dark:text-emerald-300"
+                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500/16 py-2.5 text-xs font-bold text-emerald-900 transition hover:bg-emerald-500/26 dark:text-emerald-200"
                   >
                     <CheckCheck size={16} />
                     Đánh dấu hoàn thành 100%
@@ -506,13 +507,13 @@ export function LessonModal({
               {existing ? (
                 confirmDelete ? (
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                    <span className="text-xs font-semibold text-rose-800 dark:text-rose-300">
                       Xác nhận xóa bài này?
                     </span>
                     <button
                       type="button"
                       onClick={() => onDelete(lesson.id)}
-                      className="rounded-full bg-rose-600 px-3 py-1 text-xs font-bold text-white"
+                      className="rounded-full bg-rose-700 px-3 py-1 text-xs font-bold text-white"
                     >
                       Xóa luôn
                     </button>
@@ -528,7 +529,7 @@ export function LessonModal({
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(true)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 hover:underline dark:text-rose-400"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-800 hover:underline dark:text-rose-300"
                   >
                     <Trash2 size={14} />
                     Xóa bài học
@@ -566,7 +567,7 @@ export function LessonModal({
                 <button
                   type="button"
                   onClick={() => setMode('detail')}
-                  className="mb-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                  className="mb-3 inline-flex items-center gap-1 text-xs font-bold text-blue-800 hover:underline dark:text-sky-300"
                 >
                   <ChevronLeft size={14} />
                   Quay lại chi tiết bài học
@@ -574,9 +575,7 @@ export function LessonModal({
               )}
 
               <div className="flex items-center gap-3">
-                <span
-                  className={`flex h-11 w-11 items-center justify-center rounded-2xl hue-${hue}`}
-                >
+                <span className={`flex h-11 w-11 items-center justify-center rounded-2xl hue-${hue}`}>
                   <SubjectIcon subject={lesson.subject} size={22} />
                 </span>
                 <div>
@@ -619,13 +618,16 @@ export function LessonModal({
                       }
                     }}
                   >
-                    {[...new Set([...subjects, ...(lesson.subject && !customSubject ? [lesson.subject] : [])])].map(
-                      (s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      )
-                    )}
+                    {[
+                      ...new Set([
+                        ...subjects,
+                        ...(lesson.subject && !customSubject ? [lesson.subject] : []),
+                      ]),
+                    ].map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
                     <option value="__new">+ Thêm môn học mới...</option>
                   </select>
                   {customSubject && (
@@ -692,10 +694,10 @@ export function LessonModal({
                 </label>
               </div>
 
-              <div className="glass-tile p-3.5">
+              <div className="border-t border-[var(--glass-border-subtle)] pt-3">
                 <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
                   <span>Tiến độ hoàn thành</span>
-                  <span className="text-blue-600 dark:text-blue-400">{lesson.progress}%</span>
+                  <span className="text-blue-800 dark:text-sky-300">{lesson.progress}%</span>
                 </div>
                 <input
                   type="range"
@@ -735,7 +737,7 @@ export function LessonModal({
                   type="checkbox"
                   checked={lesson.docs}
                   onChange={(e) => patch({ docs: e.target.checked })}
-                  className="h-4 w-4 accent-emerald-600"
+                  className="h-4 w-4 accent-emerald-700"
                 />
                 <span>Đã hoàn thành tài liệu Docs – Minmin</span>
               </label>

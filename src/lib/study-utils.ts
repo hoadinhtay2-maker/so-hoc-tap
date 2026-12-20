@@ -60,13 +60,13 @@ export function isPractical(subject: string): boolean {
   return /^TT\.\s*/i.test(subject);
 }
 
-export type HueName = 'green' | 'amber' | 'blue' | 'violet' | 'rose' | 'slate';
+export type HueName = 'green' | 'amber' | 'blue' | 'cyan' | 'rose' | 'slate';
 
 export function subjectHue(subject: string): HueName {
   if (subject.includes('Dược')) return 'green';
   if (subject.includes('hình ảnh')) return 'amber';
   if (subject.includes('Giải phẫu')) return 'blue';
-  if (subject.includes('Nội')) return 'violet';
+  if (subject.includes('Nội')) return 'cyan';
   if (subject.includes('Destination') || subject.includes('Vstep')) return 'rose';
   return 'slate';
 }
@@ -74,12 +74,12 @@ export function subjectHue(subject: string): HueName {
 export function subjectHexColor(subject: string): string {
   const h = subjectHue(subject);
   const map: Record<HueName, string> = {
-    green: '#10b981',
-    amber: '#f59e0b',
-    blue: '#3b82f6',
-    violet: '#8b5cf6',
-    rose: '#f43f5e',
-    slate: '#64748b',
+    green: '#059669',
+    amber: '#d97706',
+    blue: '#1d4ed8',
+    cyan: '#0891b2',
+    rose: '#be123c',
+    slate: '#475569',
   };
   return map[h];
 }

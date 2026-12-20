@@ -48,7 +48,6 @@ export function CalendarView({
   const [selectedDate, setSelectedDate] = useState(today);
   const [showAddForm, setShowAddForm] = useState(openAddEventInitially);
 
-  // Add event draft
   const [draftTitle, setDraftTitle] = useState('');
   const [draftSubject, setDraftSubject] = useState(subjects[0] || 'Dược lý');
   const [draftDate, setDraftDate] = useState(today);
@@ -56,7 +55,6 @@ export function CalendarView({
   const [draftKind, setDraftKind] = useState<StudyEvent['kind']>('exam');
   const [draftNote, setDraftNote] = useState('');
 
-  // Map date -> items (events + SRS review dates + lesson study dates)
   const dayMap = useMemo(() => {
     const map = new Map<
       string,
@@ -87,11 +85,10 @@ export function CalendarView({
     return map;
   }, [events, lessons]);
 
-  // Build calendar month cells (Monday-first)
   const calendarCells = useMemo(() => {
     const firstOfMonth = new Date(Date.UTC(cursor.year, cursor.month, 1));
     const daysInMonth = new Date(Date.UTC(cursor.year, cursor.month + 1, 0)).getUTCDate();
-    const mondayIndex = (firstOfMonth.getUTCDay() + 6) % 7; // 0 = Mon..6 = Sun
+    const mondayIndex = (firstOfMonth.getUTCDay() + 6) % 7;
 
     const cells: Array<{ iso: string | null; day: number | null }> = [];
     for (let i = 0; i < mondayIndex; i++) {
@@ -148,10 +145,10 @@ export function CalendarView({
   }
 
   const kindInfo = (k: StudyEvent['kind']) => {
-    if (k === 'exam') return { label: 'Lịch thi', dot: 'bg-rose-500', cls: 'hue-rose' };
-    if (k === 'practical') return { label: 'Thực hành', dot: 'bg-blue-500', cls: 'hue-blue' };
-    if (k === 'deadline') return { label: 'Hạn nộp', dot: 'bg-amber-500', cls: 'hue-amber' };
-    return { label: 'Ôn tập', dot: 'bg-emerald-500', cls: 'hue-green' };
+    if (k === 'exam') return { label: 'Lịch thi', dot: 'bg-rose-600', cls: 'hue-rose', bar: 'bg-rose-600' };
+    if (k === 'practical') return { label: 'Thực hành', dot: 'bg-blue-600', cls: 'hue-blue', bar: 'bg-blue-600' };
+    if (k === 'deadline') return { label: 'Hạn nộp', dot: 'bg-amber-600', cls: 'hue-amber', bar: 'bg-amber-600' };
+    return { label: 'Ôn tập', dot: 'bg-emerald-600', cls: 'hue-green', bar: 'bg-emerald-600' };
   };
 
   return (
@@ -160,7 +157,7 @@ export function CalendarView({
       <section className="glass-surface p-5 sm:p-6 lg:col-span-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-500/15 text-blue-600 dark:text-blue-400">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-500/14 text-blue-800 dark:text-sky-300">
               <CalendarIcon size={19} />
             </span>
             <div>
@@ -205,21 +202,21 @@ export function CalendarView({
         </div>
 
         {/* Legend */}
-        <div className="mt-4 flex flex-wrap items-center gap-4 text-[11px] font-medium text-[var(--text-muted)]">
+        <div className="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium text-[var(--text-muted)]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+            <span className="h-2.5 w-2.5 rounded-full bg-rose-600" />
             Lịch thi
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
+            <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />
             Thực hành
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
             Ôn tập SRS
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-600" />
             Hạn nộp
           </span>
         </div>
@@ -227,7 +224,7 @@ export function CalendarView({
         {/* Grid */}
         <div className="mt-4 grid grid-cols-7 gap-1.5 text-center">
           {WEEKDAYS.map((w) => (
-            <div key={w} className="py-1.5 text-[11px] font-bold text-[var(--text-muted)]">
+            <div key={w} className="py-1.5 text-xs font-bold text-[var(--text-muted)]">
               {w}
             </div>
           ))}
@@ -246,19 +243,17 @@ export function CalendarView({
                 key={cell.iso}
                 type="button"
                 onClick={() => setSelectedDate(cell.iso!)}
-                className={`flex h-16 flex-col items-start justify-between rounded-2xl border p-2 text-left transition sm:h-20 ${
+                className={`flex h-16 flex-col items-start justify-between rounded-2xl p-2 text-left transition sm:h-20 ${
                   isSelected
-                    ? 'border-blue-500 bg-blue-500/18 shadow-sm'
+                    ? 'bg-blue-600/16 ring-2 ring-blue-600/70'
                     : isToday
-                    ? 'border-indigo-400/60 bg-indigo-500/10'
-                    : 'border-[var(--glass-border-subtle)] bg-white/30 hover:bg-white/60 dark:bg-white/5 dark:hover:bg-white/10'
+                    ? 'bg-sky-500/14 ring-1 ring-sky-500/50'
+                    : 'bg-black/[0.03] hover:bg-black/[0.06] dark:bg-white/[0.04] dark:hover:bg-white/[0.09]'
                 }`}
               >
                 <span
                   className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
-                    isToday
-                      ? 'bg-blue-600 text-white'
-                      : 'text-[var(--text-primary)]'
+                    isToday ? 'bg-blue-700 text-white' : 'text-[var(--text-primary)]'
                   }`}
                 >
                   {cell.day}
@@ -274,12 +269,12 @@ export function CalendarView({
                   ))}
                   {srsCount > 0 && (
                     <span
-                      className="h-2 w-2 rounded-full bg-emerald-500"
+                      className="h-2 w-2 rounded-full bg-emerald-600"
                       title={`${srsCount} bài ôn SRS`}
                     />
                   )}
                   {eventCount + srsCount > 4 && (
-                    <span className="text-[9px] font-bold text-[var(--text-muted)]">+</span>
+                    <span className="text-xs font-bold text-[var(--text-muted)]">+</span>
                   )}
                 </div>
               </button>
@@ -287,8 +282,8 @@ export function CalendarView({
           })}
         </div>
 
-        {/* Selected Day Inspector */}
-        <div className="glass-tile mt-5 p-4">
+        {/* Selected Day Inspector (Border-top hairline instead of nested card!) */}
+        <div className="mt-5 border-t border-[var(--glass-border-subtle)] pt-5">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-[var(--text-primary)]">
               Chi tiết ngày {formatDateVN(selectedDate)}
@@ -299,18 +294,18 @@ export function CalendarView({
                 setDraftDate(selectedDate);
                 setShowAddForm(true);
               }}
-              className="btn-liquid-glass !px-3 !py-1 !text-xs"
+              className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
             >
               <Plus size={13} />
               Thêm lịch ngày này
             </button>
           </div>
 
-          <div className="mt-3 space-y-2">
+          <div className="mt-3 divide-y divide-[var(--glass-border-subtle)]">
             {selectedItems.events.length === 0 &&
             selectedItems.srsLessons.length === 0 &&
             selectedItems.studiedLessons.length === 0 ? (
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="py-2 text-xs text-[var(--text-muted)]">
                 Ngày này hiện chưa có lịch thi, mốc ôn tập hay bài học nào.
               </p>
             ) : (
@@ -320,31 +315,31 @@ export function CalendarView({
                   return (
                     <div
                       key={ev.id}
-                      className="flex items-center justify-between gap-3 rounded-xl bg-white/50 p-3 dark:bg-white/8"
+                      className="flex items-center justify-between gap-3 py-3"
                     >
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${k.cls}`}>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${k.cls}`}>
                             {k.label}
                           </span>
-                          <span className="text-[11px] text-[var(--text-muted)]">{ev.subject}</span>
+                          <span className="text-xs text-[var(--text-muted)]">{ev.subject}</span>
                           {ev.time && (
-                            <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                            <span className="text-xs font-semibold text-[var(--text-secondary)]">
                               · {ev.time}
                             </span>
                           )}
                         </div>
-                        <div className="mt-1 text-xs font-bold text-[var(--text-primary)]">
+                        <div className="mt-1 text-sm font-bold text-[var(--text-primary)]">
                           {ev.title}
                         </div>
                         {ev.note && (
-                          <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">{ev.note}</div>
+                          <div className="mt-0.5 text-xs text-[var(--text-muted)]">{ev.note}</div>
                         )}
                       </div>
                       <button
                         type="button"
                         onClick={() => onDeleteEvent(ev.id)}
-                        className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/12"
+                        className="rounded-lg p-1.5 text-rose-700 hover:bg-rose-500/12 dark:text-rose-300"
                         title="Xóa sự kiện"
                       >
                         <Trash2 size={14} />
@@ -356,25 +351,25 @@ export function CalendarView({
                 {selectedItems.srsLessons.map((l) => (
                   <div
                     key={`srs-${l.id}`}
-                    className="flex items-center justify-between gap-3 rounded-xl bg-emerald-500/10 p-3"
+                    className="flex items-center justify-between gap-3 py-3"
                   >
                     <button
                       type="button"
                       onClick={() => onOpenLesson(l)}
                       className="min-w-0 flex-1 text-left"
                     >
-                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                        <BrainCircuit size={12} />
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                        <BrainCircuit size={13} />
                         Mốc ôn tập SRS · {l.subject}
                       </div>
-                      <div className="mt-0.5 truncate text-xs font-bold text-[var(--text-primary)]">
+                      <div className="mt-0.5 truncate text-sm font-bold text-[var(--text-primary)]">
                         {l.title}
                       </div>
                     </button>
                     <button
                       type="button"
                       onClick={() => onReviewDone(l)}
-                      className="rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                      className="rounded-full bg-emerald-700 px-3 py-1 text-xs font-bold text-white"
                     >
                       Đã ôn ✓
                     </button>
@@ -388,13 +383,13 @@ export function CalendarView({
 
       {/* Right: Event Creation + Full Upcoming Timeline */}
       <section className="space-y-5 lg:col-span-5">
-        <div className="glass-surface p-5">
+        <div className="glass-surface p-5 sm:p-6">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-extrabold text-[var(--text-primary)]">
                 Lịch thi & Mốc quan trọng
               </h2>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                 Đếm ngược các kỳ thi thực hành, giữa kỳ, cuối kỳ và hạn nộp bài.
               </p>
             </div>
@@ -409,7 +404,10 @@ export function CalendarView({
           </div>
 
           {showAddForm && (
-            <form onSubmit={handleCreateEvent} className="glass-tile mt-4 space-y-3 p-4">
+            <form
+              onSubmit={handleCreateEvent}
+              className="mt-4 space-y-3 border-t border-[var(--glass-border-subtle)] pt-4"
+            >
               <label className="block text-xs font-semibold text-[var(--text-secondary)]">
                 Tên sự kiện / Kỳ thi *
                 <input
@@ -491,10 +489,10 @@ export function CalendarView({
             </form>
           )}
 
-          {/* Full Sorted Timeline */}
-          <div className="mt-4 space-y-2.5">
+          {/* Full Sorted Timeline (Hairline divided, no nested cards!) */}
+          <div className="mt-4 divide-y divide-[var(--glass-border-subtle)]">
             {upcomingSortedEvents.length === 0 ? (
-              <div className="glass-tile p-6 text-center text-xs text-[var(--text-muted)]">
+              <div className="py-6 text-center text-xs text-[var(--text-muted)]">
                 Chưa có sự kiện nào trong lịch.
               </div>
             ) : (
@@ -504,44 +502,50 @@ export function CalendarView({
                 return (
                   <div
                     key={ev.id}
-                    className="glass-tile flex items-start justify-between gap-3 p-3.5"
+                    className="glass-row -mx-2 flex items-start justify-between gap-3 px-2 py-3.5"
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${k.cls}`}>
-                          {k.label}
-                        </span>
-                        <span className="text-[11px] font-semibold text-[var(--text-muted)]">
-                          {ev.subject}
-                        </span>
-                      </div>
-                      <div className="mt-1 text-sm font-bold text-[var(--text-primary)]">
-                        {ev.title}
-                      </div>
-                      {ev.note && (
-                        <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                          {ev.note}
-                        </p>
-                      )}
-                      <div className="mt-1.5 flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
-                        <Clock3 size={11} />
-                        <span>
-                          {formatDateVN(ev.date)}
-                          {ev.time ? ` lúc ${ev.time}` : ''}
-                        </span>
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                      <span
+                        className={`mt-1 h-10 w-1 shrink-0 rounded-full ${k.bar}`}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${k.cls}`}>
+                            {k.label}
+                          </span>
+                          <span className="text-xs font-semibold text-[var(--text-muted)]">
+                            {ev.subject}
+                          </span>
+                        </div>
+                        <div className="mt-1 text-sm font-bold text-[var(--text-primary)]">
+                          {ev.title}
+                        </div>
+                        {ev.note && (
+                          <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                            {ev.note}
+                          </p>
+                        )}
+                        <div className="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                          <Clock3 size={12} />
+                          <span>
+                            {formatDateVN(ev.date)}
+                            {ev.time ? ` lúc ${ev.time}` : ''}
+                          </span>
+                        </div>
                       </div>
                     </div>
 
                     <div className="flex flex-col items-end gap-2">
                       <span
-                        className={`rounded-xl px-2.5 py-1 text-xs font-extrabold ${
+                        className={`rounded-xl px-2.5 py-1 text-xs font-extrabold whitespace-nowrap ${
                           daysLeft < 0
-                            ? 'bg-slate-500/14 text-slate-500'
+                            ? 'bg-slate-500/14 text-slate-700 dark:text-slate-300'
                             : daysLeft <= 3
-                            ? 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+                            ? 'bg-rose-500/15 text-rose-800 dark:text-rose-200'
                             : daysLeft <= 7
-                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                            : 'bg-blue-500/14 text-blue-700 dark:text-blue-300'
+                            ? 'bg-amber-500/18 text-amber-900 dark:text-amber-200'
+                            : 'bg-blue-500/14 text-blue-900 dark:text-sky-200'
                         }`}
                       >
                         {daysLeft < 0
@@ -553,7 +557,7 @@ export function CalendarView({
                       <button
                         type="button"
                         onClick={() => onDeleteEvent(ev.id)}
-                        className="rounded-lg p-1 text-[var(--text-muted)] transition hover:bg-rose-500/12 hover:text-rose-600"
+                        className="rounded-lg p-1 text-[var(--text-muted)] transition hover:bg-rose-500/12 hover:text-rose-700"
                         title="Xóa sự kiện"
                       >
                         <Trash2 size={13} />

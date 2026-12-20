@@ -44,11 +44,9 @@ export default function App() {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [calendarOpenAdd, setCalendarOpenAdd] = useState(false);
 
-  // Pomodoro state
   const [pomoExpanded, setPomoExpanded] = useState(false);
   const [pomoLessonId, setPomoLessonId] = useState('');
 
-  // Toast
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
 
@@ -58,17 +56,14 @@ export default function App() {
     toastTimer.current = window.setTimeout(() => setToast(null), 3200);
   }, []);
 
-  // Sync theme to <html class="dark">
   useEffect(() => {
     document.documentElement.classList.toggle('dark', state.theme === 'dark');
   }, [state.theme]);
 
-  // Persist to localStorage automatically
   useEffect(() => {
     saveAppState(state);
   }, [state]);
 
-  // Optional background auto-sync to Google Apps Script (debounced)
   const syncTimeout = useRef<number | null>(null);
   const triggerAutoSync = useCallback((nextState: AppState) => {
     if (!nextState.sync.autoSync || !nextState.sync.appsScriptUrl) return;
@@ -96,7 +91,6 @@ export default function App() {
     [triggerAutoSync]
   );
 
-  // Ctrl+K / Cmd+K Command Palette shortcut
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -295,35 +289,12 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen pb-24">
-      {/* Living Liquid Glass Aurora Mesh Canvas */}
+      {/* Living Crystalline Aurora Canvas */}
       <div className="liquid-canvas" aria-hidden="true">
         <div className="liquid-orb liquid-orb-1" />
         <div className="liquid-orb liquid-orb-2" />
         <div className="liquid-orb liquid-orb-3" />
       </div>
-
-      {/* Subtle SVG Liquid Refraction Filter definition */}
-      <svg className="pointer-events-none fixed h-0 w-0" aria-hidden="true">
-        <defs>
-          <filter id="liquid-refraction">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.014"
-              numOctaves="2"
-              seed="3"
-              result="noise"
-            />
-            <feGaussianBlur in="noise" stdDeviation="3" result="softNoise" />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="softNoise"
-              scale="6"
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
-        </defs>
-      </svg>
 
       {/* Floating Liquid Glass Top Header */}
       <header className="sticky top-3 z-30 mx-auto max-w-[1440px] px-4 sm:px-6">
@@ -334,14 +305,14 @@ export default function App() {
             onClick={() => setActiveTab('dashboard')}
             className="flex items-center gap-2.5 text-left"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/30">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-700 to-sky-600 text-white shadow-sm">
               <BookOpen size={20} />
             </span>
             <div className="hidden sm:block">
               <div className="text-sm font-extrabold tracking-tight text-[var(--text-primary)]">
                 Sổ học tập
               </div>
-              <div className="text-[11px] font-medium text-[var(--text-muted)]">
+              <div className="text-xs font-medium text-[var(--text-muted)]">
                 Năm 3 · HKI 2026
               </div>
             </div>
@@ -350,7 +321,7 @@ export default function App() {
           {/* Desktop Center Navigation Pills */}
           <nav
             aria-label="Điều hướng chính"
-            className="hidden items-center gap-1 rounded-full bg-white/35 p-1 lg:flex dark:bg-white/6"
+            className="glass-rail hidden items-center gap-1 lg:flex"
           >
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -385,9 +356,9 @@ export default function App() {
               title="Tìm kiếm nhanh (Ctrl+K)"
             >
               <Command size={13} />
-              <span className="text-[var(--text-muted)]">Tìm nhanh</span>
-              <kbd className="rounded bg-black/6 px-1.5 py-0.5 text-[10px] font-bold dark:bg-white/10">
-                Ctrl K
+              <span className="text-[var(--text-secondary)]">Tìm nhanh</span>
+              <kbd className="rounded bg-black/6 px-1.5 py-0.5 text-xs font-bold text-[var(--text-secondary)] dark:bg-white/10">
+                ⌘K
               </kbd>
             </button>
 
@@ -399,7 +370,7 @@ export default function App() {
             >
               <span
                 className={`h-2 w-2 rounded-full ${
-                  state.sync.appsScriptUrl ? 'bg-emerald-500' : 'bg-amber-400'
+                  state.sync.appsScriptUrl ? 'bg-emerald-600' : 'bg-amber-600'
                 }`}
               />
               <Cloud size={14} />
@@ -416,7 +387,11 @@ export default function App() {
               }
               className="btn-liquid-glass !h-9 !w-9 !p-0"
               aria-label="Chuyển chế độ Sáng/Tối"
-              title={state.theme === 'light' ? 'Chuyển sang Dark Liquid Glass' : 'Chuyển sang Light Liquid Glass'}
+              title={
+                state.theme === 'light'
+                  ? 'Chuyển sang Dark Liquid Glass'
+                  : 'Chuyển sang Light Liquid Glass'
+              }
             >
               {state.theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
             </button>
@@ -447,7 +422,7 @@ export default function App() {
                 }`}
               >
                 <Icon size={14} />
-                <span className="hidden xs:inline sm:inline">{item.label}</span>
+                <span className="hidden sm:inline">{item.label}</span>
               </button>
             );
           })}
@@ -516,15 +491,15 @@ export default function App() {
         )}
 
         {/* Footer */}
-        <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--glass-border-subtle)] pt-5 text-xs text-[var(--text-muted)]">
+        <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--glass-border-subtle)] pt-5 text-xs text-[var(--text-secondary)]">
           <span>
-            Sổ học tập · Năm 3 — Liquid Glass Edition · Lưu trữ cục bộ & sẵn sàng đồng bộ Google Sheet
+            Sổ học tập · Năm 3 — Lưu trữ cục bộ & sẵn sàng đồng bộ Google Sheet
           </span>
           <a
             href={state.sync.sheetUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline dark:text-blue-400"
+            className="inline-flex items-center gap-1 font-bold text-blue-800 hover:underline dark:text-sky-300"
           >
             Mở Google Sheet gốc
             <ArrowUpRight size={13} />
@@ -608,7 +583,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="glass-pill animate-pop-in fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 border-emerald-400/45 bg-emerald-600/90 px-4 py-2.5 text-xs font-bold text-white shadow-xl"
+          className="glass-pill animate-pop-in fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 border-emerald-400/45 bg-emerald-700/95 px-4 py-2.5 text-xs font-bold text-white shadow-xl"
         >
           <Check size={15} />
           <span>{toast}</span>

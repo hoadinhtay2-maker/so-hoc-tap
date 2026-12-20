@@ -112,8 +112,8 @@ export function PomodoroDock({
           <span
             className={`flex h-9 w-9 items-center justify-center rounded-full ${
               running
-                ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/35'
-                : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
+                ? 'bg-gradient-to-br from-blue-700 to-sky-600 text-white'
+                : 'bg-sky-500/15 text-sky-800 dark:text-sky-300'
             }`}
           >
             {phase === 'focus' ? <Timer size={18} /> : <Coffee size={18} />}
@@ -122,10 +122,8 @@ export function PomodoroDock({
             <div className="font-mono text-sm font-extrabold tracking-tight text-[var(--text-primary)]">
               {mins}:{secs}
             </div>
-            <div className="max-w-[140px] truncate text-[10.5px] font-medium text-[var(--text-muted)]">
-              {running
-                ? activeLesson?.title || 'Đang tập trung...'
-                : 'Pomodoro Focus'}
+            <div className="max-w-[140px] truncate text-xs font-medium text-[var(--text-muted)]">
+              {running ? activeLesson?.title || 'Đang tập trung...' : 'Pomodoro Focus'}
             </div>
           </div>
         </button>
@@ -138,18 +136,18 @@ export function PomodoroDock({
   const offset = circ - (progressPct / 100) * circ;
 
   return (
-    <div className="fixed right-4 bottom-4 z-40 w-[330px] max-w-[calc(100vw-32px)]">
+    <div className="fixed right-4 bottom-4 z-40 w-[335px] max-w-[calc(100vw-32px)]">
       <div className="glass-strong glass-refract animate-pop-in p-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-500/15 text-sky-800 dark:text-sky-300">
               {phase === 'focus' ? <Timer size={16} /> : <Coffee size={16} />}
             </span>
             <div>
               <div className="text-xs font-extrabold text-[var(--text-primary)]">
                 Deep Focus Pomodoro
               </div>
-              <div className="text-[10.5px] text-[var(--text-muted)]">
+              <div className="text-xs text-[var(--text-muted)]">
                 {phase === 'focus' ? 'Phiên tập trung sâu' : 'Nghỉ giải lao phục hồi'}
               </div>
             </div>
@@ -176,11 +174,11 @@ export function PomodoroDock({
         </div>
 
         {/* Phase switcher */}
-        <div className="glass-tile mt-3.5 grid grid-cols-2 gap-1 rounded-full p-1">
+        <div className="glass-rail mt-3.5 grid grid-cols-2 gap-1">
           <button
             type="button"
             onClick={() => switchPhase('focus')}
-            className={`rounded-full py-1 text-xs font-bold transition ${
+            className={`rounded-full py-1.5 text-xs font-bold transition ${
               phase === 'focus' ? 'seg-active' : 'text-[var(--text-secondary)]'
             }`}
           >
@@ -189,7 +187,7 @@ export function PomodoroDock({
           <button
             type="button"
             onClick={() => switchPhase('break')}
-            className={`rounded-full py-1 text-xs font-bold transition ${
+            className={`rounded-full py-1.5 text-xs font-bold transition ${
               phase === 'break' ? 'seg-active' : 'text-[var(--text-secondary)]'
             }`}
           >
@@ -202,8 +200,8 @@ export function PomodoroDock({
           <svg className="h-full w-full -rotate-90" viewBox="0 0 120 120">
             <defs>
               <linearGradient id="pomoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor={phase === 'focus' ? '#2563eb' : '#10b981'} />
-                <stop offset="100%" stopColor={phase === 'focus' ? '#7c3aed' : '#14b8a6'} />
+                <stop offset="0%" stopColor={phase === 'focus' ? '#0b5ed7' : '#059669'} />
+                <stop offset="100%" stopColor={phase === 'focus' ? '#0284c7' : '#0d9488'} />
               </linearGradient>
             </defs>
             <circle
@@ -211,7 +209,7 @@ export function PomodoroDock({
               cy="60"
               r={r}
               fill="none"
-              stroke="rgba(140,165,210,0.22)"
+              stroke="rgba(110,142,184,0.22)"
               strokeWidth="8"
             />
             <circle
@@ -231,7 +229,7 @@ export function PomodoroDock({
             <span className="font-mono text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
               {mins}:{secs}
             </span>
-            <span className="text-[10.5px] font-semibold text-[var(--text-muted)]">
+            <span className="text-xs font-semibold text-[var(--text-muted)]">
               {running ? 'Đang chạy' : 'Tạm dừng'}
             </span>
           </div>
@@ -244,10 +242,10 @@ export function PomodoroDock({
               key={p.id}
               type="button"
               onClick={() => selectPreset(i)}
-              className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+              className={`rounded-full px-3 py-1 text-xs font-bold transition ${
                 presetIdx === i
-                  ? 'bg-blue-600 text-white'
-                  : 'glass-tile text-[var(--text-secondary)]'
+                  ? 'bg-blue-700 text-white'
+                  : 'bg-black/5 text-[var(--text-secondary)] hover:bg-black/10 dark:bg-white/8'
               }`}
             >
               {p.label}
@@ -257,12 +255,12 @@ export function PomodoroDock({
 
         {/* Linked Lesson Selector */}
         <div className="mt-3.5">
-          <label className="block text-[11px] font-semibold text-[var(--text-muted)]">
+          <label className="block text-xs font-semibold text-[var(--text-secondary)]">
             Gắn với bài học (tự cộng phút học)
             <select
               value={activeLessonId}
               onChange={(e) => onSelectLesson(e.target.value)}
-              className="glass-input mt-1 !py-1.5 !text-xs"
+              className="glass-input mt-1.5 !py-1.5 !text-xs"
             >
               <option value="">Tự học chung (không gắn bài)</option>
               {lessons.map((l) => (
@@ -295,7 +293,7 @@ export function PomodoroDock({
           <button
             type="button"
             onClick={handleQuickLog}
-            className="btn-liquid-glass !px-3 !py-2 !text-xs !text-emerald-600 dark:!text-emerald-300"
+            className="btn-liquid-glass !px-3 !py-2 !text-xs !text-emerald-800 dark:!text-emerald-300"
             title="Ghi nhận ngay phiên tập trung này vào biểu đồ & streak"
           >
             <CheckCircle2 size={14} />

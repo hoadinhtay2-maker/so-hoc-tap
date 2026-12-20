@@ -105,7 +105,7 @@ export function SyncModal({
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-500/15 text-blue-600 dark:text-blue-400">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-500/14 text-blue-800 dark:text-sky-300">
               <Database size={21} />
             </span>
             <div>
@@ -127,8 +127,8 @@ export function SyncModal({
           </button>
         </div>
 
-        {/* Google Apps Script Section */}
-        <div className="glass-tile mt-5 space-y-4 p-4">
+        {/* Google Apps Script Section (Hairline separated, no nested cards!) */}
+        <div className="mt-5 space-y-4 border-t border-[var(--glass-border-subtle)] pt-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-[var(--text-primary)]">
               1. Kết nối Google Apps Script Web App
@@ -137,7 +137,7 @@ export function SyncModal({
               href={state.sync.sheetUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
+              className="inline-flex items-center gap-1 text-xs font-bold text-blue-800 hover:underline dark:text-sky-300"
             >
               Mở Google Sheet gốc
               <ExternalLink size={12} />
@@ -163,7 +163,7 @@ export function SyncModal({
                 setAutoSync(e.target.checked);
                 onUpdateSyncUrl(url.trim(), e.target.checked);
               }}
-              className="h-4 w-4 accent-blue-600"
+              className="h-4 w-4 accent-blue-700"
             />
             <span>Tự động đẩy lên Google Sheet sau mỗi thay đổi (chạy nền)</span>
           </label>
@@ -197,21 +197,20 @@ export function SyncModal({
           </div>
 
           {state.sync.lastSyncedAt && (
-            <div className="text-[11px] text-[var(--text-muted)]">
-              Đồng bộ gần nhất:{' '}
-              {new Date(state.sync.lastSyncedAt).toLocaleString('vi-VN')}
+            <div className="text-xs text-[var(--text-muted)]">
+              Đồng bộ gần nhất: {new Date(state.sync.lastSyncedAt).toLocaleString('vi-VN')}
             </div>
           )}
 
-          <div className="rounded-xl border border-blue-400/25 bg-blue-500/8 p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+          <div className="rounded-xl bg-sky-500/10 p-3.5 text-xs leading-relaxed text-[var(--text-secondary)]">
             <div className="flex items-center justify-between gap-2">
               <strong className="text-[var(--text-primary)]">Cách lấy URL trong 2 phút:</strong>
               <button
                 type="button"
                 onClick={copySteps}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400"
+                className="inline-flex items-center gap-1 text-xs font-bold text-blue-800 dark:text-sky-300"
               >
-                <Copy size={11} />
+                <Copy size={12} />
                 {copiedHelp ? 'Đã chép' : 'Chép hướng dẫn'}
               </button>
             </div>
@@ -220,20 +219,23 @@ export function SyncModal({
                 Mở Google Sheet của bạn → <b>Tiện ích mở rộng → Apps Script</b>.
               </li>
               <li>
-                Dán nội dung file <code>google-apps-script/Code.gs</code> trong repo này vào và bấm <b>Lưu</b>.
+                Dán nội dung file <code>google-apps-script/Code.gs</code> trong repo này vào và bấm{' '}
+                <b>Lưu</b>.
               </li>
               <li>
-                Chọn <b>Triển khai → Tùy chọn triển khai mới → Ứng dụng web</b>, quyền truy cập: <b>Bất kỳ ai (Anyone)</b>.
+                Chọn <b>Triển khai → Tùy chọn triển khai mới → Ứng dụng web</b>, quyền truy cập:{' '}
+                <b>Bất kỳ ai (Anyone)</b>.
               </li>
               <li>
-                Dán URL Web App nhận được vào ô trên. Script tạo tab riêng <code>App_Lessons</code> nên không làm hỏng tab gốc.
+                Dán URL Web App nhận được vào ô trên. Script tạo tab riêng <code>App_Lessons</code>{' '}
+                nên không làm hỏng tab gốc.
               </li>
             </ol>
           </div>
         </div>
 
         {/* Local Backup JSON */}
-        <div className="glass-tile mt-4 space-y-3 p-4">
+        <div className="mt-5 space-y-3 border-t border-[var(--glass-border-subtle)] pt-5">
           <h3 className="text-sm font-bold text-[var(--text-primary)]">
             2. Sao lưu & Khôi phục nhanh (File JSON)
           </h3>
@@ -266,10 +268,13 @@ export function SyncModal({
               onClick={() => {
                 if (window.confirm('Khôi phục toàn bộ về 28 bài học gốc từ Sheet NĂM 3 - HKI?')) {
                   onResetDefault();
-                  setFeedback({ ok: true, text: 'Đã khôi phục về dữ liệu khởi tạo gốc (28 bài học).' });
+                  setFeedback({
+                    ok: true,
+                    text: 'Đã khôi phục về dữ liệu khởi tạo gốc (28 bài học).',
+                  });
                 }
               }}
-              className="btn-liquid-glass ml-auto !text-xs !text-rose-600 dark:!text-rose-400"
+              className="btn-liquid-glass ml-auto !text-xs !text-rose-800 dark:!text-rose-300"
             >
               <RotateCcw size={13} />
               Khôi phục gốc
@@ -281,8 +286,8 @@ export function SyncModal({
           <div
             className={`mt-4 flex items-center gap-2 rounded-2xl px-4 py-3 text-xs font-semibold ${
               feedback.ok
-                ? 'border border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                : 'border border-rose-500/30 bg-rose-500/12 text-rose-700 dark:text-rose-300'
+                ? 'bg-emerald-500/14 text-emerald-900 dark:text-emerald-200'
+                : 'bg-rose-500/14 text-rose-800 dark:text-rose-200'
             }`}
           >
             <CheckCircle2 size={15} className="shrink-0" />

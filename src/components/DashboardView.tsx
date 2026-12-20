@@ -83,7 +83,7 @@ function RadialGoalRing({
   const strokeDashoffset = circumference - (pct / 100) * circumference;
 
   return (
-    <div className="glass-tile flex flex-col items-center justify-center p-4 text-center">
+    <div className="flex flex-col items-center justify-center px-3 py-2 text-center">
       <div className="relative h-24 w-24">
         <svg className="h-full w-full -rotate-90" viewBox="0 0 96 96">
           <defs>
@@ -97,7 +97,7 @@ function RadialGoalRing({
             cy="48"
             r={r}
             fill="none"
-            stroke="rgba(140, 165, 208, 0.22)"
+            stroke="rgba(110, 142, 184, 0.22)"
             strokeWidth="8"
           />
           <circle
@@ -119,8 +119,8 @@ function RadialGoalRing({
           </span>
         </div>
       </div>
-      <div className="mt-2 text-xs font-semibold text-[var(--text-primary)]">{label}</div>
-      <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+      <div className="mt-2.5 text-xs font-bold text-[var(--text-primary)]">{label}</div>
+      <div className="mt-0.5 text-xs text-[var(--text-muted)]">
         {value} / {target} {unit}
       </div>
     </div>
@@ -201,17 +201,15 @@ export function DashboardView({
 
   const groups = useMemo(() => computeGroupProgress(lessons), [lessons]);
 
-  // Status Donut data
   const donutData = useMemo(() => {
     return [
-      { name: 'Hoàn thành', value: stats.completed, color: '#10b981' },
-      { name: 'Đang học', value: stats.studying, color: '#3b82f6' },
-      { name: 'Quá hạn 7 ngày', value: stats.overdue.length, color: '#f59e0b' },
-      { name: 'Chưa học', value: stats.waiting, color: '#94a3b8' },
+      { name: 'Hoàn thành', value: stats.completed, color: '#059669' },
+      { name: 'Đang học', value: stats.studying, color: '#0284c7' },
+      { name: 'Quá hạn 7 ngày', value: stats.overdue.length, color: '#d97706' },
+      { name: 'Chưa học', value: stats.waiting, color: '#64748b' },
     ].filter((d) => d.value > 0);
   }, [stats]);
 
-  // Semester Cumulative Trajectory Chart (built from real lesson dates!)
   const semesterChartData = useMemo(() => {
     const dateSet = new Set<string>();
     lessons.forEach((l) => {
@@ -226,8 +224,12 @@ export function DashboardView({
     let cumCompleted = 0;
     let cumStudied = 0;
     return sortedDates.map((d) => {
-      const doneOnDay = lessons.filter((l) => l.status === 'Finish' && (l.completedDate || l.studyDate) === d).length;
-      const plannedOnDay = lessons.filter((l) => l.studyDate === d || (!l.studyDate && l.completedDate === d)).length;
+      const doneOnDay = lessons.filter(
+        (l) => l.status === 'Finish' && (l.completedDate || l.studyDate) === d
+      ).length;
+      const plannedOnDay = lessons.filter(
+        (l) => l.studyDate === d || (!l.studyDate && l.completedDate === d)
+      ).length;
       cumCompleted += doneOnDay;
       cumStudied += plannedOnDay;
       return {
@@ -238,7 +240,6 @@ export function DashboardView({
     });
   }, [lessons, stats.completed, stats.total, today]);
 
-  // Last 7 days daily focus + completed/reviewed chart
   const weeklyActivityData = useMemo(() => {
     const days = [];
     for (let i = 6; i >= 0; i--) {
@@ -259,7 +260,6 @@ export function DashboardView({
     return days;
   }, [lessons, sessions, today]);
 
-  // Upcoming events (sorted, today or future first)
   const upcomingEvents = useMemo(() => {
     return [...events]
       .sort((a, b) => a.date.localeCompare(b.date))
@@ -267,7 +267,6 @@ export function DashboardView({
       .slice(0, 5);
   }, [events, today]);
 
-  // Last 7 day streak dots
   const streakDots = useMemo(() => {
     const arr = [];
     for (let i = 6; i >= 0; i--) {
@@ -284,21 +283,21 @@ export function DashboardView({
   const semesterGoalCount = Math.round((lessons.length * goals.semesterTargetPercent) / 100);
 
   const eventKindBadge = (kind: StudyEvent['kind']) => {
-    if (kind === 'exam') return { label: 'Lịch thi', cls: 'hue-rose' };
-    if (kind === 'practical') return { label: 'Thực hành', cls: 'hue-blue' };
-    if (kind === 'deadline') return { label: 'Hạn nộp', cls: 'hue-amber' };
-    return { label: 'Ôn tập', cls: 'hue-green' };
+    if (kind === 'exam') return { label: 'Lịch thi', cls: 'hue-rose', bar: 'bg-rose-600' };
+    if (kind === 'practical') return { label: 'Thực hành', cls: 'hue-blue', bar: 'bg-blue-600' };
+    if (kind === 'deadline') return { label: 'Hạn nộp', cls: 'hue-amber', bar: 'bg-amber-600' };
+    return { label: 'Ôn tập', cls: 'hue-green', bar: 'bg-emerald-600' };
   };
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner — Liquid Glass Greeting + Smart Next Suggestion */}
+      {/* Hero Banner — Seamless Split Liquid Glass (No nested card!) */}
       <section className="glass-surface glass-refract overflow-hidden p-6 md:p-7">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-3 py-1 text-[11px] font-bold tracking-wider text-blue-700 uppercase dark:text-blue-300">
+            <div className="inline-flex items-center gap-2 rounded-full border border-sky-600/25 bg-sky-500/12 px-3 py-1 text-xs font-bold tracking-wide text-sky-900 uppercase dark:border-sky-400/30 dark:text-sky-200">
               <Sparkles size={13} />
-              Học kỳ I · Năm 3 Y Khoa · Liquid Study Hub
+              Học kỳ I · Năm 3 Y Khoa
             </div>
             <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-3xl">
               Mỗi bài học, một bước tiến vững chắc.
@@ -309,26 +308,26 @@ export function DashboardView({
                 {stats.completed}/{stats.total} bài học ({stats.completionPct}%)
               </strong>
               . Hiện có{' '}
-              <strong className="font-bold text-amber-600 dark:text-amber-400">
+              <strong className="font-bold text-amber-800 dark:text-amber-300">
                 {stats.srsQueue.length} bài cần ôn tập / ưu tiên
               </strong>{' '}
               và{' '}
-              <strong className="font-bold text-blue-600 dark:text-blue-400">
+              <strong className="font-bold text-blue-800 dark:text-sky-300">
                 {upcomingEvents.length} lịch sắp tới
               </strong>
               .
             </p>
           </div>
 
-          {/* Smart Focus Callout Card */}
-          <div className="glass-tile flex flex-col justify-between gap-3 p-4 lg:w-[360px] lg:shrink-0">
-            <div className="flex items-center justify-between gap-2 text-[11px] font-bold tracking-wider text-blue-600 uppercase dark:text-blue-300">
+          {/* Seamless Divided Focus Callout (Hairline divider instead of nested box) */}
+          <div className="flex flex-col justify-between gap-3 border-t border-[var(--glass-border-subtle)] pt-5 lg:w-[360px] lg:shrink-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
+            <div className="flex items-center justify-between gap-2 text-xs font-bold tracking-wide text-blue-800 uppercase dark:text-sky-300">
               <span className="flex items-center gap-1.5">
                 <GraduationCap size={15} />
                 Gợi ý học tiếp ngay
               </span>
               {stats.nextLesson && isLessonOverdue(stats.nextLesson, today) && (
-                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                <span className="rounded-full bg-amber-500/18 px-2.5 py-0.5 text-xs font-bold normal-case text-amber-900 dark:text-amber-200">
                   Qua mốc 7 ngày
                 </span>
               )}
@@ -357,7 +356,7 @@ export function DashboardView({
                   </button>
                   <button
                     type="button"
-                    className="btn-liquid-glass !px-3 !py-2 !text-xs"
+                    className="btn-liquid-glass !px-3.5 !py-2 !text-xs"
                     title="Bắt đầu Pomodoro cho bài này"
                     onClick={() => onStartPomodoroForLesson(stats.nextLesson!)}
                   >
@@ -367,7 +366,7 @@ export function DashboardView({
                 </div>
               </>
             ) : (
-              <div className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+              <div className="text-sm font-semibold text-emerald-800 dark:text-emerald-300">
                 Tuyệt vời! Bạn đã hoàn thành toàn bộ bài học trong học kỳ!
               </div>
             )}
@@ -383,7 +382,7 @@ export function DashboardView({
             <span className="text-xs font-semibold text-[var(--text-secondary)]">
               Hoàn thành học kỳ
             </span>
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">
               <CheckCircle2 size={20} />
             </span>
           </div>
@@ -394,7 +393,7 @@ export function DashboardView({
             <span className="text-sm font-medium text-[var(--text-muted)]">
               / {stats.total} bài
             </span>
-            <span className="ml-auto rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+            <span className="ml-auto rounded-full bg-emerald-500/16 px-2.5 py-0.5 text-xs font-bold text-emerald-900 dark:text-emerald-200">
               {stats.completionPct}%
             </span>
           </div>
@@ -404,8 +403,8 @@ export function DashboardView({
               style={{ width: `${stats.completionPct}%` }}
             />
           </div>
-          <div className="mt-2.5 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-            <span>Còn {stats.total - stats.completed} bài cần hoàn thành</span>
+          <div className="mt-2.5 flex items-center justify-between text-xs text-[var(--text-muted)]">
+            <span>Còn {stats.total - stats.completed} bài</span>
             <span>Mục tiêu {goals.semesterTargetPercent}%</span>
           </div>
         </article>
@@ -416,27 +415,27 @@ export function DashboardView({
             <span className="text-xs font-semibold text-[var(--text-secondary)]">
               Ôn tập ngắt quãng (SRS)
             </span>
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-500/16 text-amber-800 dark:text-amber-300">
               <BrainCircuit size={20} />
             </span>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold tracking-tight text-amber-600 dark:text-amber-400">
+            <span className="text-3xl font-extrabold tracking-tight text-amber-800 dark:text-amber-300">
               {stats.srsQueue.length.toString().padStart(2, '0')}
             </span>
             <span className="text-xs font-medium text-[var(--text-muted)]">
               bài đến hạn hôm nay
             </span>
           </div>
-          <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+          <div className="mt-3 flex items-center justify-between text-xs text-[var(--text-muted)]">
             <span>Quá mốc 7 ngày: {stats.overdue.length} bài</span>
             <button
               type="button"
               onClick={() => onJumpToTab('lessons')}
-              className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline dark:text-blue-400"
+              className="inline-flex items-center gap-1 font-bold text-blue-800 hover:underline dark:text-sky-300"
             >
               Xem kho bài
-              <ArrowUpRight size={12} />
+              <ArrowUpRight size={13} />
             </button>
           </div>
         </article>
@@ -447,7 +446,7 @@ export function DashboardView({
             <span className="text-xs font-semibold text-[var(--text-secondary)]">
               Chuỗi ngày học (Streak)
             </span>
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-600 dark:text-rose-400">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-rose-500/14 text-rose-800 dark:text-rose-300">
               <Flame size={20} />
             </span>
           </div>
@@ -456,7 +455,7 @@ export function DashboardView({
               {stats.streak.current}
             </span>
             <span className="text-xs font-medium text-[var(--text-muted)]">ngày liên tiếp</span>
-            <span className="ml-auto text-[11px] font-semibold text-[var(--text-muted)]">
+            <span className="ml-auto text-xs font-semibold text-[var(--text-muted)]">
               Kỷ lục: {stats.streak.best}d
             </span>
           </div>
@@ -466,15 +465,15 @@ export function DashboardView({
                 <span
                   className={`h-2.5 w-6 rounded-full transition-all ${
                     d.active
-                      ? 'bg-gradient-to-r from-orange-400 to-rose-500 shadow-sm shadow-rose-500/40'
-                      : 'bg-slate-400/20'
+                      ? 'bg-gradient-to-r from-amber-500 to-rose-600'
+                      : 'bg-slate-400/25'
                   }`}
                 />
               </div>
             ))}
           </div>
-          <div className="mt-1.5 text-[11px] text-[var(--text-muted)]">
-            7 ngày gần nhất · Tự cập nhật khi học & ôn bài
+          <div className="mt-2 text-xs text-[var(--text-muted)]">
+            7 ngày gần nhất · Tự cập nhật khi học
           </div>
         </article>
 
@@ -484,7 +483,7 @@ export function DashboardView({
             <span className="text-xs font-semibold text-[var(--text-secondary)]">
               Tập trung Pomodoro
             </span>
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-800 dark:text-sky-300">
               <Timer size={20} />
             </span>
           </div>
@@ -497,15 +496,15 @@ export function DashboardView({
             </span>
           </div>
           <div className="mt-3 flex items-center justify-between">
-            <span className="text-[11px] text-[var(--text-muted)]">
-              Tổng tích lũy: {stats.totalMinutes} phút
+            <span className="text-xs text-[var(--text-muted)]">
+              Tổng: {stats.totalMinutes} phút
             </span>
             <button
               type="button"
               onClick={() => onStartPomodoroForLesson(stats.nextLesson)}
-              className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2.5 py-1 text-[11px] font-bold text-indigo-700 transition hover:bg-indigo-500/25 dark:text-indigo-300"
+              className="inline-flex items-center gap-1 rounded-full bg-sky-500/16 px-3 py-1 text-xs font-bold text-sky-900 transition hover:bg-sky-500/26 dark:text-sky-200"
             >
-              <Play size={11} />
+              <Play size={12} />
               Bắt đầu 25p
             </button>
           </div>
@@ -521,17 +520,17 @@ export function DashboardView({
               <h2 className="text-base font-bold text-[var(--text-primary)]">
                 Biểu đồ Mục tiêu & Nhịp độ học tập
               </h2>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                 {chartMode === 'semester'
                   ? `Đường tiến độ hoàn thành thực tế so với mục tiêu ${semesterGoalCount} bài (${goals.semesterTargetPercent}%)`
                   : 'Thời gian tập trung Pomodoro (phút) và lượt ôn/hoàn thành 7 ngày qua'}
               </p>
             </div>
-            <div className="glass-tile flex items-center gap-1 rounded-full p-1">
+            <div className="glass-rail flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setChartMode('semester')}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   chartMode === 'semester'
                     ? 'seg-active'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -542,7 +541,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => setChartMode('weekly')}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   chartMode === 'weekly'
                     ? 'seg-active'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -556,26 +555,29 @@ export function DashboardView({
           <div className="mt-5 h-[265px] w-full">
             {chartMode === 'semester' ? (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={semesterChartData} margin={{ top: 14, right: 16, left: -16, bottom: 0 }}>
+                <AreaChart
+                  data={semesterChartData}
+                  margin={{ top: 14, right: 16, left: -16, bottom: 0 }}
+                >
                   <defs>
                     <linearGradient id="gradCompleted" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.42} />
-                      <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                      <stop offset="5%" stopColor="#059669" stopOpacity={0.38} />
+                      <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
                     </linearGradient>
                     <linearGradient id="gradPlanned" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.02} />
+                      <stop offset="5%" stopColor="#0284c7" stopOpacity={0.26} />
+                      <stop offset="95%" stopColor="#0284c7" stopOpacity={0.02} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="4 4" stroke="var(--chart-grid)" vertical={false} />
                   <XAxis
                     dataKey="label"
-                    tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
+                    tick={{ fill: 'var(--chart-axis)', fontSize: 12 }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
-                    tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
+                    tick={{ fill: 'var(--chart-axis)', fontSize: 12 }}
                     axisLine={false}
                     tickLine={false}
                     domain={[0, Math.max(lessons.length, semesterGoalCount) + 2]}
@@ -585,20 +587,19 @@ export function DashboardView({
                       background: 'var(--tooltip-bg)',
                       border: '1px solid var(--tooltip-border)',
                       borderRadius: '14px',
-                      backdropFilter: 'blur(16px)',
                       fontSize: '12px',
                       color: 'var(--text-primary)',
                     }}
                   />
                   <ReferenceLine
                     y={semesterGoalCount}
-                    stroke="#6366f1"
+                    stroke="#0b5ed7"
                     strokeDasharray="6 4"
                     label={{
                       value: `Mục tiêu: ${semesterGoalCount} bài`,
                       position: 'insideTopRight',
-                      fill: '#6366f1',
-                      fontSize: 11,
+                      fill: '#0b5ed7',
+                      fontSize: 12,
                       fontWeight: 600,
                     }}
                   />
@@ -606,7 +607,7 @@ export function DashboardView({
                     type="monotone"
                     dataKey="planned"
                     name="Tổng bài đã lên lịch"
-                    stroke="#3b82f6"
+                    stroke="#0284c7"
                     strokeWidth={2}
                     fill="url(#gradPlanned)"
                   />
@@ -614,7 +615,7 @@ export function DashboardView({
                     type="monotone"
                     dataKey="completed"
                     name="Bài đã hoàn thành"
-                    stroke="#10b981"
+                    stroke="#059669"
                     strokeWidth={2.6}
                     fill="url(#gradCompleted)"
                   />
@@ -623,16 +624,19 @@ export function DashboardView({
             ) : (
               <div className="relative h-full w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={weeklyActivityData} margin={{ top: 14, right: 16, left: -16, bottom: 0 }}>
+                  <BarChart
+                    data={weeklyActivityData}
+                    margin={{ top: 14, right: 16, left: -16, bottom: 0 }}
+                  >
                     <CartesianGrid strokeDasharray="4 4" stroke="var(--chart-grid)" vertical={false} />
                     <XAxis
                       dataKey="label"
-                      tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
+                      tick={{ fill: 'var(--chart-axis)', fontSize: 12 }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
-                      tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
+                      tick={{ fill: 'var(--chart-axis)', fontSize: 12 }}
                       axisLine={false}
                       tickLine={false}
                     />
@@ -641,7 +645,6 @@ export function DashboardView({
                         background: 'var(--tooltip-bg)',
                         border: '1px solid var(--tooltip-border)',
                         borderRadius: '14px',
-                        backdropFilter: 'blur(16px)',
                         fontSize: '12px',
                         color: 'var(--text-primary)',
                       }}
@@ -649,14 +652,14 @@ export function DashboardView({
                     <Bar
                       dataKey="minutes"
                       name="Phút Pomodoro"
-                      fill="#6366f1"
+                      fill="#0284c7"
                       radius={[10, 10, 4, 4]}
                       maxBarSize={36}
                     />
                     <Bar
                       dataKey="actions"
                       name="Lượt học/ôn"
-                      fill="#14b8a6"
+                      fill="#0d9488"
                       radius={[10, 10, 4, 4]}
                       maxBarSize={36}
                     />
@@ -664,12 +667,13 @@ export function DashboardView({
                 </ResponsiveContainer>
                 {weeklyActivityData.every((d) => d.minutes === 0 && d.actions === 0) && (
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
-                    <div className="glass-tile pointer-events-auto max-w-sm p-4 text-center">
+                    <div className="pointer-events-auto max-w-sm rounded-2xl bg-[var(--tooltip-bg)] px-5 py-4 text-center shadow-sm">
                       <p className="text-xs font-bold text-[var(--text-primary)]">
                         Chưa có hoạt động trong 7 ngày gần đây
                       </p>
-                      <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                        Bấm <strong>Đã ôn ✓</strong> hoặc hoàn thành 1 phiên <strong>Pomodoro</strong> để biểu đồ tuần tự động cập nhật.
+                      <p className="mt-1 text-xs text-[var(--text-muted)]">
+                        Bấm <strong>Đã ôn ✓</strong> hoặc hoàn thành 1 phiên{' '}
+                        <strong>Pomodoro</strong> để biểu đồ tuần tự động cập nhật.
                       </p>
                     </div>
                   </div>
@@ -679,11 +683,11 @@ export function DashboardView({
           </div>
         </div>
 
-        {/* Right: Goal Rings + Status Distribution Donut */}
+        {/* Right: Goal Rings + Status Distribution Donut (No nested cards!) */}
         <div className="glass-surface flex flex-col justify-between p-5 sm:p-6 lg:col-span-5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Target size={18} className="text-blue-600 dark:text-blue-400" />
+              <Target size={18} className="text-blue-700 dark:text-sky-400" />
               <h2 className="text-base font-bold text-[var(--text-primary)]">
                 Mục tiêu tuần & Trạng thái
               </h2>
@@ -703,7 +707,7 @@ export function DashboardView({
 
           {editingGoals ? (
             <form
-              className="glass-tile mt-4 space-y-3 p-4"
+              className="mt-4 space-y-3 border-t border-[var(--glass-border-subtle)] pt-4"
               onSubmit={(e) => {
                 e.preventDefault();
                 onUpdateGoals(draftGoals);
@@ -720,7 +724,10 @@ export function DashboardView({
                     className="glass-input mt-1 !py-1.5 !text-sm"
                     value={draftGoals.weeklyLessonsTarget}
                     onChange={(e) =>
-                      setDraftGoals({ ...draftGoals, weeklyLessonsTarget: Math.max(1, Number(e.target.value)) })
+                      setDraftGoals({
+                        ...draftGoals,
+                        weeklyLessonsTarget: Math.max(1, Number(e.target.value)),
+                      })
                     }
                   />
                 </label>
@@ -734,7 +741,10 @@ export function DashboardView({
                     className="glass-input mt-1 !py-1.5 !text-sm"
                     value={draftGoals.weeklyMinutesTarget}
                     onChange={(e) =>
-                      setDraftGoals({ ...draftGoals, weeklyMinutesTarget: Math.max(25, Number(e.target.value)) })
+                      setDraftGoals({
+                        ...draftGoals,
+                        weeklyMinutesTarget: Math.max(25, Number(e.target.value)),
+                      })
                     }
                   />
                 </label>
@@ -764,7 +774,10 @@ export function DashboardView({
                     className="glass-input mt-1 !py-1.5 !text-sm"
                     value={draftGoals.dailyReviewTarget}
                     onChange={(e) =>
-                      setDraftGoals({ ...draftGoals, dailyReviewTarget: Math.max(1, Number(e.target.value)) })
+                      setDraftGoals({
+                        ...draftGoals,
+                        dailyReviewTarget: Math.max(1, Number(e.target.value)),
+                      })
                     }
                   />
                 </label>
@@ -774,15 +787,15 @@ export function DashboardView({
               </button>
             </form>
           ) : (
-            <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="mt-4 grid grid-cols-2 divide-x divide-[var(--glass-border-subtle)] py-1">
               <RadialGoalRing
                 value={stats.completedThisWeek}
                 target={goals.weeklyLessonsTarget}
                 label="Bài học tuần này"
                 unit="bài"
                 gradientId="ringLessons"
-                fromColor="#3b82f6"
-                toColor="#10b981"
+                fromColor="#0b5ed7"
+                toColor="#059669"
               />
               <RadialGoalRing
                 value={stats.minutesThisWeek}
@@ -790,8 +803,8 @@ export function DashboardView({
                 label="Thời gian tập trung"
                 unit="phút"
                 gradientId="ringMinutes"
-                fromColor="#6366f1"
-                toColor="#ec4899"
+                fromColor="#0284c7"
+                toColor="#0d9488"
               />
             </div>
           )}
@@ -825,7 +838,7 @@ export function DashboardView({
                 </PieChart>
               </ResponsiveContainer>
             </div>
-            <div className="grid flex-1 grid-cols-2 gap-2">
+            <div className="grid flex-1 grid-cols-2 gap-2.5">
               {donutData.map((d) => (
                 <div key={d.name} className="flex items-center gap-2 text-xs">
                   <span
@@ -833,8 +846,8 @@ export function DashboardView({
                     style={{ background: d.color }}
                   />
                   <div className="min-w-0">
-                    <div className="truncate font-semibold text-[var(--text-primary)]">{d.value}</div>
-                    <div className="truncate text-[11px] text-[var(--text-muted)]">{d.name}</div>
+                    <div className="truncate font-bold text-[var(--text-primary)]">{d.value}</div>
+                    <div className="truncate text-xs text-[var(--text-muted)]">{d.name}</div>
                   </div>
                 </div>
               ))}
@@ -845,14 +858,14 @@ export function DashboardView({
 
       {/* Row 3: Subject Mastery Bar Chart + Upcoming Schedule & SRS Review Queue */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: Subject Progress Chart & Grouped Cards */}
+        {/* Left: Subject Progress Chart & Borderless Interactive Grid */}
         <div className="glass-surface p-5 sm:p-6 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-bold text-[var(--text-primary)]">
                 Tiến độ theo Nhóm môn học
               </h2>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
                 Tự động gộp Lý thuyết & Thực tập (TT.). Bấm vào một môn để lọc kho bài giảng.
               </p>
             </div>
@@ -867,7 +880,7 @@ export function DashboardView({
           </div>
 
           {/* Horizontal Recharts Bar Chart */}
-          <div className="mt-4 w-full" style={{ height: Math.max(245, groups.length * 32) }}>
+          <div className="mt-4 w-full" style={{ height: Math.max(255, groups.length * 32) }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={groups}
@@ -879,16 +892,16 @@ export function DashboardView({
                   type="number"
                   domain={[0, 100]}
                   unit="%"
-                  tick={{ fill: 'var(--chart-axis)', fontSize: 11 }}
+                  tick={{ fill: 'var(--chart-axis)', fontSize: 12 }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   type="category"
                   dataKey="name"
-                  width={156}
+                  width={158}
                   interval={0}
-                  tick={{ fill: 'var(--chart-axis)', fontSize: 11.5 }}
+                  tick={{ fill: 'var(--chart-axis)', fontSize: 12 }}
                   axisLine={false}
                   tickLine={false}
                 />
@@ -910,14 +923,14 @@ export function DashboardView({
             </ResponsiveContainer>
           </div>
 
-          {/* Clickable Subject Pills Grid */}
-          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          {/* Seamless Interactive Subject Grid (Hairline divided, NO nested card boxes) */}
+          <div className="mt-4 grid grid-cols-1 gap-x-4 gap-y-1 border-t border-[var(--glass-border-subtle)] pt-4 sm:grid-cols-2">
             {groups.map((g) => (
               <button
                 key={g.name}
                 type="button"
                 onClick={() => onJumpToSubject(g.name)}
-                className="glass-tile group flex items-center gap-3 p-3 text-left"
+                className="glass-row group flex items-center gap-3 px-2.5 py-2.5 text-left"
               >
                 <span
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl hue-${g.hue}`}
@@ -926,7 +939,7 @@ export function DashboardView({
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs font-bold text-[var(--text-primary)] group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                    <span className="truncate text-xs font-bold text-[var(--text-primary)] group-hover:text-blue-700 dark:group-hover:text-sky-300">
                       {g.name}
                     </span>
                     <span className="text-xs font-bold text-[var(--text-secondary)]">
@@ -940,11 +953,11 @@ export function DashboardView({
                         style={{ width: `${g.average}%`, background: g.color }}
                       />
                     </div>
-                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">
+                    <span className="text-xs font-semibold text-[var(--text-muted)]">
                       {g.average}%
                     </span>
                   </div>
-                  <div className="mt-1 text-[10.5px] text-[var(--text-muted)]">
+                  <div className="mt-1 text-xs text-[var(--text-muted)]">
                     {g.practical
                       ? `${g.total - g.practical} lý thuyết · ${g.practical} thực tập`
                       : `${g.total} bài học`}
@@ -955,18 +968,18 @@ export function DashboardView({
           </div>
         </div>
 
-        {/* Right: Upcoming Schedule + Today's SRS Review Queue */}
+        {/* Right: Hairline-divided SRS Review Queue & Upcoming Schedule (No nested cards!) */}
         <div className="flex flex-col gap-6 lg:col-span-5">
           {/* SRS Today Queue */}
-          <div className="glass-surface p-5">
+          <div className="glass-surface p-5 sm:p-6">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <RefreshCw size={17} className="text-amber-600 dark:text-amber-400" />
+                <RefreshCw size={17} className="text-amber-800 dark:text-amber-300" />
                 <h2 className="text-base font-bold text-[var(--text-primary)]">
                   Hàng đợi ôn tập SRS
                 </h2>
               </div>
-              <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-300">
+              <span className="rounded-full bg-amber-500/18 px-2.5 py-0.5 text-xs font-bold text-amber-900 dark:text-amber-200">
                 {stats.srsQueue.length} bài
               </span>
             </div>
@@ -974,9 +987,9 @@ export function DashboardView({
               Lặp lại ngắt quãng 1 → 3 → 7 → 14 → 30 ngày giúp nhớ sâu kiến thức Y khoa.
             </p>
 
-            <div className="mt-3.5 space-y-2.5">
+            <div className="mt-3 divide-y divide-[var(--glass-border-subtle)]">
               {stats.srsQueue.length === 0 ? (
-                <div className="glass-tile p-4 text-center text-xs text-emerald-600 dark:text-emerald-400">
+                <div className="py-5 text-center text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                   Bạn đã hoàn thành toàn bộ lịch ôn tập đến hôm nay!
                 </div>
               ) : (
@@ -987,20 +1000,20 @@ export function DashboardView({
                   return (
                     <div
                       key={l.id}
-                      className="glass-tile flex items-center justify-between gap-3 p-3"
+                      className="glass-row -mx-2 flex items-center justify-between gap-3 px-2 py-3"
                     >
                       <button
                         type="button"
                         onClick={() => onOpenLesson(l)}
                         className="min-w-0 flex-1 text-left"
                       >
-                        <div className="truncate text-xs font-bold text-[var(--text-primary)] hover:text-blue-600 dark:hover:text-blue-400">
+                        <div className="truncate text-sm font-bold text-[var(--text-primary)] hover:text-blue-700 dark:hover:text-sky-300">
                           {l.title}
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
                           <span>{l.subject}</span>
                           <span>·</span>
-                          <span className="font-semibold text-amber-600 dark:text-amber-400">
+                          <span className="font-semibold text-amber-800 dark:text-amber-300">
                             {overdueDays > 0 ? `Trễ ${overdueDays} ngày` : 'Đến hạn hôm nay'}
                           </span>
                           <span>·</span>
@@ -1012,7 +1025,7 @@ export function DashboardView({
                       <button
                         type="button"
                         onClick={() => onReviewDone(l)}
-                        className="shrink-0 rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-500/25 dark:text-emerald-300"
+                        className="shrink-0 rounded-full bg-emerald-500/16 px-3 py-1.5 text-xs font-bold whitespace-nowrap text-emerald-900 transition hover:bg-emerald-500/28 dark:text-emerald-200"
                         title="Xác nhận đã ôn xong vòng này và dời sang mốc kế tiếp"
                       >
                         Đã ôn ✓
@@ -1025,10 +1038,10 @@ export function DashboardView({
           </div>
 
           {/* Upcoming Events / Exams Timeline */}
-          <div className="glass-surface flex-1 p-5">
+          <div className="glass-surface flex-1 p-5 sm:p-6">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <CalendarClock size={17} className="text-blue-600 dark:text-blue-400" />
+                <CalendarClock size={17} className="text-blue-700 dark:text-sky-400" />
                 <h2 className="text-base font-bold text-[var(--text-primary)]">
                   Lịch thi & Mốc sắp tới
                 </h2>
@@ -1037,7 +1050,7 @@ export function DashboardView({
                 <button
                   type="button"
                   onClick={onAddEventClick}
-                  className="btn-liquid-glass !px-2.5 !py-1 !text-xs"
+                  className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
                 >
                   <Plus size={13} />
                   Thêm
@@ -1045,16 +1058,16 @@ export function DashboardView({
                 <button
                   type="button"
                   onClick={() => onJumpToTab('calendar')}
-                  className="btn-liquid-glass !px-2.5 !py-1 !text-xs"
+                  className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
                 >
                   Lịch tháng
                 </button>
               </div>
             </div>
 
-            <div className="mt-3.5 space-y-2.5">
+            <div className="mt-3 divide-y divide-[var(--glass-border-subtle)]">
               {upcomingEvents.length === 0 ? (
-                <div className="glass-tile p-4 text-center text-xs text-[var(--text-muted)]">
+                <div className="py-6 text-center text-xs text-[var(--text-muted)]">
                   Chưa có lịch thi hoặc sự kiện sắp tới. Bấm "+ Thêm" để tạo lịch.
                 </div>
               ) : (
@@ -1064,35 +1077,43 @@ export function DashboardView({
                   return (
                     <div
                       key={ev.id}
-                      className="glass-tile flex items-start justify-between gap-3 p-3"
+                      className="glass-row -mx-2 flex items-start justify-between gap-3 px-2 py-3"
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}>
-                            {badge.label}
-                          </span>
-                          <span className="text-[11px] font-medium text-[var(--text-muted)]">
-                            {ev.subject}
-                          </span>
-                        </div>
-                        <div className="mt-1 text-xs font-bold text-[var(--text-primary)]">
-                          {ev.title}
-                        </div>
-                        <div className="mt-1 flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
-                          <Clock3 size={11} />
-                          <span>
-                            {formatDateVN(ev.date)}
-                            {ev.time ? ` · ${ev.time}` : ''}
-                          </span>
+                      <div className="flex min-w-0 flex-1 items-start gap-3">
+                        <span
+                          className={`mt-1 h-9 w-1 shrink-0 rounded-full ${badge.bar}`}
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${badge.cls}`}
+                            >
+                              {badge.label}
+                            </span>
+                            <span className="text-xs font-medium text-[var(--text-muted)]">
+                              {ev.subject}
+                            </span>
+                          </div>
+                          <div className="mt-1 text-sm font-bold text-[var(--text-primary)]">
+                            {ev.title}
+                          </div>
+                          <div className="mt-1 flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                            <Clock3 size={12} />
+                            <span>
+                              {formatDateVN(ev.date)}
+                              {ev.time ? ` · ${ev.time}` : ''}
+                            </span>
+                          </div>
                         </div>
                       </div>
                       <div
-                        className={`shrink-0 rounded-xl px-2.5 py-1.5 text-center text-xs font-extrabold ${
+                        className={`shrink-0 rounded-xl px-2.5 py-1.5 text-center text-xs font-extrabold whitespace-nowrap ${
                           daysLeft <= 3
-                            ? 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+                            ? 'bg-rose-500/15 text-rose-800 dark:text-rose-200'
                             : daysLeft <= 7
-                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                            : 'bg-blue-500/12 text-blue-700 dark:text-blue-300'
+                            ? 'bg-amber-500/18 text-amber-900 dark:text-amber-200'
+                            : 'bg-blue-500/14 text-blue-900 dark:text-sky-200'
                         }`}
                       >
                         {daysLeft < 0

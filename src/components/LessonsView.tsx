@@ -22,7 +22,6 @@ import {
   getEffectiveReviewDate,
   isDueForSRSReview,
   isLessonOverdue,
-  priorityLabel,
   statusLabel,
   subjectGroup,
   subjectHue,
@@ -59,7 +58,9 @@ export function LessonsView({
   const [subject, setSubject] = useState('Tất cả môn');
   const [statusFilter, setStatusFilter] = useState<FilterKey>('Tất cả');
   const [priorityFilter, setPriorityFilter] = useState<'all' | LessonPriority>('all');
-  const [sortBy, setSortBy] = useState<'default' | 'progress-desc' | 'progress-asc' | 'priority'>('default');
+  const [sortBy, setSortBy] = useState<'default' | 'progress-desc' | 'progress-asc' | 'priority'>(
+    'default'
+  );
   const [dragId, setDragId] = useState<string | null>(null);
 
   const today = todayISO();
@@ -86,8 +87,7 @@ export function LessonsView({
         priorityFilter === 'all' || (l.priority || 'medium') === priorityFilter;
 
       const matchQuery =
-        !q ||
-        `${l.title} ${l.subject} ${l.note}`.toLocaleLowerCase('vi').includes(q);
+        !q || `${l.title} ${l.subject} ${l.note}`.toLocaleLowerCase('vi').includes(q);
 
       return matchSubject && matchStatus && matchPriority && matchQuery;
     });
@@ -142,15 +142,15 @@ export function LessonsView({
   const priorityPill = (p?: LessonPriority) => {
     if (p === 'high') {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/14 px-2 py-0.5 text-[10.5px] font-bold text-rose-600 dark:text-rose-300">
-          <Flag size={10} />
+        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/14 px-2.5 py-0.5 text-xs font-bold text-rose-800 dark:text-rose-200">
+          <Flag size={11} />
           Cao
         </span>
       );
     }
     if (p === 'low') {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-slate-500 dark:text-slate-300">
+        <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/14 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
           Thấp
         </span>
       );
@@ -167,20 +167,20 @@ export function LessonsView({
     {
       status: 'Chưa học',
       title: 'Chưa học',
-      accent: 'from-amber-400/30 to-orange-500/10',
-      badgeCls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+      accent: 'from-amber-400/25 to-orange-400/8',
+      badgeCls: 'bg-amber-500/18 text-amber-900 dark:text-amber-200',
     },
     {
       status: 'Đang học',
       title: 'Đang học',
-      accent: 'from-blue-400/30 to-indigo-500/10',
-      badgeCls: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
+      accent: 'from-sky-400/25 to-blue-500/8',
+      badgeCls: 'bg-blue-500/16 text-blue-900 dark:text-sky-200',
     },
     {
       status: 'Finish',
       title: 'Hoàn thành',
-      accent: 'from-emerald-400/30 to-teal-500/10',
-      badgeCls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+      accent: 'from-emerald-400/25 to-teal-500/8',
+      badgeCls: 'bg-emerald-500/16 text-emerald-900 dark:text-emerald-200',
     },
   ];
 
@@ -192,22 +192,22 @@ export function LessonsView({
           <div>
             <h2 className="flex items-center gap-2 text-lg font-extrabold text-[var(--text-primary)]">
               Kho bài giảng
-              <span className="rounded-full bg-blue-500/15 px-2.5 py-0.5 text-xs font-bold text-blue-700 dark:text-blue-300">
+              <span className="rounded-full bg-blue-500/14 px-2.5 py-0.5 text-xs font-bold text-blue-900 dark:text-sky-200">
                 {filtered.length} / {lessons.length}
               </span>
             </h2>
-            <p className="text-xs text-[var(--text-muted)]">
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
               Quản lý toàn bộ bài giảng lý thuyết, thực tập (TT.), Docs – Minmin và chu kỳ ôn tập SRS.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Table / Kanban Switcher */}
-            <div className="glass-tile flex items-center gap-1 rounded-full p-1">
+            <div className="glass-rail flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setViewMode('table')}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   viewMode === 'table'
                     ? 'seg-active'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -219,7 +219,7 @@ export function LessonsView({
               <button
                 type="button"
                 onClick={() => setViewMode('kanban')}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                   viewMode === 'kanban'
                     ? 'seg-active'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -232,7 +232,9 @@ export function LessonsView({
 
             <button
               type="button"
-              onClick={() => onNewLesson(groupFilter || (subject !== 'Tất cả môn' ? subject : undefined))}
+              onClick={() =>
+                onNewLesson(groupFilter || (subject !== 'Tất cả môn' ? subject : undefined))
+              }
               className="btn-liquid-primary !py-2 !text-xs"
             >
               <Plus size={15} />
@@ -325,11 +327,11 @@ export function LessonsView({
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 statusFilter === item.key
                   ? 'seg-active'
-                  : 'glass-tile text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  : 'bg-black/5 text-[var(--text-secondary)] hover:bg-black/8 hover:text-[var(--text-primary)] dark:bg-white/6 dark:hover:bg-white/10'
               }`}
             >
               <span>{item.key}</span>
-              <span className="rounded-full bg-black/6 px-1.5 py-0.2 text-[10.5px] dark:bg-white/10">
+              <span className="rounded-full bg-black/8 px-1.5 py-0.5 text-xs dark:bg-white/12">
                 {item.count}
               </span>
             </button>
@@ -338,7 +340,7 @@ export function LessonsView({
 
         {/* Active Grouped Subject Banner */}
         {groupFilter && (
-          <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-blue-400/30 bg-blue-500/10 px-4 py-2.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
+          <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-sky-500/12 px-4 py-2.5 text-xs font-semibold text-blue-900 dark:text-sky-200">
             <span className="flex items-center gap-2">
               <SubjectIcon subject={groupFilter} size={15} />
               Đang lọc nhóm môn: <strong>{groupFilter}</strong> (gồm cả Lý thuyết & Thực tập TT.)
@@ -346,7 +348,7 @@ export function LessonsView({
             <button
               type="button"
               onClick={onClearGroupFilter}
-              className="inline-flex items-center gap-1 rounded-full bg-white/60 px-2.5 py-1 text-[11px] hover:bg-white dark:bg-white/10 dark:hover:bg-white/20"
+              className="inline-flex items-center gap-1 rounded-full bg-white/70 px-2.5 py-1 text-xs hover:bg-white dark:bg-white/12 dark:hover:bg-white/20"
             >
               <X size={12} />
               Bỏ lọc
@@ -378,9 +380,9 @@ export function LessonsView({
       ) : viewMode === 'table' ? (
         <section className="glass-surface overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-left">
+            <table className="w-full min-w-[840px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-[var(--glass-border-subtle)] bg-white/30 text-[11px] font-bold tracking-wider text-[var(--text-muted)] uppercase dark:bg-white/5">
+                <tr className="border-b border-[var(--glass-border-subtle)] bg-white/35 text-xs font-bold tracking-wide text-[var(--text-muted)] uppercase dark:bg-white/5">
                   <th className="py-3.5 pr-3 pl-5">Bài học & Môn</th>
                   <th className="px-3 py-3.5">Trạng thái</th>
                   <th className="px-3 py-3.5">Tiến độ</th>
@@ -400,27 +402,27 @@ export function LessonsView({
                   return (
                     <tr
                       key={l.id}
-                      className="transition-colors hover:bg-white/45 dark:hover:bg-white/6"
+                      className="transition-colors hover:bg-white/48 dark:hover:bg-white/6"
                     >
                       <td className="max-w-[340px] py-3.5 pr-3 pl-5">
                         <button
                           type="button"
                           onClick={() => onOpenLesson(l)}
-                          className="block text-left text-sm font-bold whitespace-pre-line text-[var(--text-primary)] transition hover:text-blue-600 dark:hover:text-blue-400"
+                          className="block text-left text-sm font-bold whitespace-pre-line text-[var(--text-primary)] transition hover:text-blue-700 dark:hover:text-sky-300"
                         >
                           {l.title}
                         </button>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold hue-${subjectHue(l.subject)}`}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold hue-${subjectHue(l.subject)}`}
                           >
-                            <SubjectIcon subject={l.subject} size={11} />
+                            <SubjectIcon subject={l.subject} size={12} />
                             {l.subject}
                           </span>
                           {priorityPill(l.priority)}
                           {(l.studyMinutes || 0) > 0 && (
-                            <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
-                              <Timer size={11} />
+                            <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
+                              <Timer size={12} />
                               {l.studyMinutes}p
                             </span>
                           )}
@@ -431,10 +433,10 @@ export function LessonsView({
                         <span
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${
                             l.status === 'Finish'
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              ? 'bg-emerald-500/16 text-emerald-900 dark:text-emerald-200'
                               : l.status === 'Đang học'
-                              ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
-                              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              ? 'bg-blue-500/16 text-blue-900 dark:text-sky-200'
+                              : 'bg-amber-500/18 text-amber-900 dark:text-amber-200'
                           }`}
                         >
                           {l.status === 'Finish' && <Check size={12} />}
@@ -460,16 +462,16 @@ export function LessonsView({
                         <div
                           className={`font-semibold ${
                             overdue || dueSRS
-                              ? 'text-amber-600 dark:text-amber-400'
+                              ? 'text-amber-800 dark:text-amber-300'
                               : 'text-[var(--text-primary)]'
                           }`}
                         >
                           {nextRev ? formatDateVN(nextRev) : due7 ? formatDateVN(due7) : 'Chưa đặt'}
                         </div>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
                           <span>Học: {formatDateVN(l.studyDate)}</span>
                           {stage > 0 && (
-                            <span className="rounded bg-indigo-500/12 px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-indigo-600 dark:text-indigo-300">
+                            <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap text-cyan-900 dark:text-cyan-200">
                               SRS {stage}/{SRS_INTERVALS.length}
                             </span>
                           )}
@@ -483,8 +485,8 @@ export function LessonsView({
                           title={`Docs - Minmin: ${l.docs ? 'Đã xong' : 'Chưa xong'}`}
                           className={`inline-flex h-8 w-8 items-center justify-center rounded-xl border transition ${
                             l.docs
-                              ? 'border-emerald-500/40 bg-emerald-500/18 text-emerald-600 dark:text-emerald-300'
-                              : 'border-[var(--glass-border-subtle)] bg-white/30 text-[var(--text-muted)] hover:border-blue-400 dark:bg-white/5'
+                              ? 'border-emerald-600/35 bg-emerald-500/18 text-emerald-800 dark:text-emerald-200'
+                              : 'border-[var(--glass-border-subtle)] bg-white/35 text-[var(--text-muted)] hover:border-blue-500 dark:bg-white/5'
                           }`}
                         >
                           <FileCheck2 size={15} />
@@ -497,20 +499,20 @@ export function LessonsView({
                             <button
                               type="button"
                               onClick={() => onReviewDone(l)}
-                              className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap text-emerald-700 transition hover:bg-emerald-500/25 dark:text-emerald-300"
+                              className="inline-flex items-center gap-1 rounded-full bg-emerald-500/16 px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-emerald-900 transition hover:bg-emerald-500/28 dark:text-emerald-200"
                               title="Xác nhận ôn xong vòng SRS này"
                             >
-                              <BrainCircuit size={12} />
+                              <BrainCircuit size={13} />
                               Ôn ✓
                             </button>
                           )}
                           <button
                             type="button"
                             onClick={() => onStartPomodoroForLesson(l)}
-                            className="btn-liquid-glass !px-2.5 !py-1.5 !text-[11px] whitespace-nowrap"
+                            className="btn-liquid-glass !px-2.5 !py-1.5 !text-xs whitespace-nowrap"
                             title="Bắt đầu đồng hồ Pomodoro cho bài này"
                           >
-                            <Play size={11} />
+                            <Play size={12} />
                             Focus
                           </button>
                         </div>
@@ -526,7 +528,7 @@ export function LessonsView({
           </div>
         </section>
       ) : (
-        /* Kanban Board View */
+        /* Kanban Board View — Borderless columns holding crisp standalone Liquid Glass cards (no card-in-card!) */
         <section className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           {kanbanColumns.map((col) => {
             const colLessons = filtered.filter((l) => l.status === col.status);
@@ -535,10 +537,10 @@ export function LessonsView({
                 key={col.status}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={() => handleDropColumn(col.status)}
-                className="glass-surface flex min-h-[420px] flex-col p-4"
+                className="flex min-h-[420px] flex-col"
               >
                 <div
-                  className={`flex items-center justify-between rounded-2xl bg-gradient-to-r ${col.accent} px-3.5 py-2.5`}
+                  className={`flex items-center justify-between rounded-2xl bg-gradient-to-r ${col.accent} px-4 py-3`}
                 >
                   <span className="text-sm font-extrabold text-[var(--text-primary)]">
                     {col.title}
@@ -548,7 +550,7 @@ export function LessonsView({
                   </span>
                 </div>
 
-                <div className="mt-3.5 flex flex-1 flex-col gap-3">
+                <div className="mt-3 flex flex-1 flex-col gap-3">
                   {colLessons.length === 0 ? (
                     <div className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-[var(--glass-border-subtle)] p-6 text-center text-xs text-[var(--text-muted)]">
                       Kéo thả bài học vào cột này
@@ -562,13 +564,13 @@ export function LessonsView({
                           draggable
                           onDragStart={() => setDragId(l.id)}
                           onDragEnd={() => setDragId(null)}
-                          className="glass-tile cursor-grab p-3.5 active:cursor-grabbing"
+                          className="glass-surface glass-interactive cursor-grab p-4 active:cursor-grabbing"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold hue-${subjectHue(l.subject)}`}
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold hue-${subjectHue(l.subject)}`}
                             >
-                              <SubjectIcon subject={l.subject} size={11} />
+                              <SubjectIcon subject={l.subject} size={12} />
                               {l.subject}
                             </span>
                             {priorityPill(l.priority)}
@@ -577,39 +579,39 @@ export function LessonsView({
                           <button
                             type="button"
                             onClick={() => onOpenLesson(l)}
-                            className="mt-2 block text-left text-sm font-bold whitespace-pre-line text-[var(--text-primary)] hover:text-blue-600 dark:hover:text-blue-400"
+                            className="mt-2.5 block text-left text-sm font-bold whitespace-pre-line text-[var(--text-primary)] hover:text-blue-700 dark:hover:text-sky-300"
                           >
                             {l.title}
                           </button>
 
-                          <div className="mt-2.5 flex items-center gap-2">
+                          <div className="mt-3 flex items-center gap-2">
                             <div className="liquid-progress-track !h-1.5 flex-1">
                               <div
                                 className="liquid-progress-fill"
                                 style={{ width: `${l.progress}%` }}
                               />
                             </div>
-                            <span className="text-[11px] font-bold text-[var(--text-secondary)]">
+                            <span className="text-xs font-bold text-[var(--text-secondary)]">
                               {l.progress}%
                             </span>
                           </div>
 
-                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--glass-border-subtle)] pt-2.5 text-[11px] text-[var(--text-muted)]">
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--glass-border-subtle)] pt-2.5 text-xs text-[var(--text-muted)]">
                             <span
                               className={`inline-flex items-center gap-1 ${
-                                overdue ? 'font-bold text-amber-600 dark:text-amber-400' : ''
+                                overdue ? 'font-bold text-amber-800 dark:text-amber-300' : ''
                               }`}
                             >
-                              <Clock3 size={11} />
+                              <Clock3 size={12} />
                               {l.studyDate ? formatDateVN(l.studyDate) : 'Chưa đặt ngày'}
                             </span>
 
-                            <div className="flex items-center gap-1">
+                            <div className="flex items-center gap-1.5">
                               {col.status !== 'Đang học' && (
                                 <button
                                   type="button"
                                   onClick={() => moveLessonToStatus(l, 'Đang học')}
-                                  className="rounded-full bg-blue-500/12 px-2 py-0.5 text-[10.5px] font-bold text-blue-700 hover:bg-blue-500/22 dark:text-blue-300"
+                                  className="rounded-full bg-blue-500/14 px-2.5 py-1 text-xs font-bold text-blue-900 hover:bg-blue-500/24 dark:text-sky-200"
                                 >
                                   Đang học
                                 </button>
@@ -618,7 +620,7 @@ export function LessonsView({
                                 <button
                                   type="button"
                                   onClick={() => moveLessonToStatus(l, 'Finish')}
-                                  className="rounded-full bg-emerald-500/14 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700 hover:bg-emerald-500/24 dark:text-emerald-300"
+                                  className="rounded-full bg-emerald-500/16 px-2.5 py-1 text-xs font-bold text-emerald-900 hover:bg-emerald-500/26 dark:text-emerald-200"
                                 >
                                   Xong ✓
                                 </button>
@@ -626,10 +628,10 @@ export function LessonsView({
                               <button
                                 type="button"
                                 onClick={() => onStartPomodoroForLesson(l)}
-                                className="rounded-full bg-indigo-500/14 p-1 text-indigo-600 hover:bg-indigo-500/24 dark:text-indigo-300"
+                                className="rounded-full bg-sky-500/15 p-1.5 text-sky-900 hover:bg-sky-500/25 dark:text-sky-200"
                                 title="Focus Pomodoro"
                               >
-                                <Play size={10} />
+                                <Play size={11} />
                               </button>
                             </div>
                           </div>

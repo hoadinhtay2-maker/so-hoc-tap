@@ -106,11 +106,11 @@ export function GuidesAndGradesView({
 
   return (
     <div className="space-y-6">
-      {/* Pinned Resources Section */}
+      {/* Pinned Resources Section (Hairline grid, no nested cards!) */}
       <section className="glass-surface p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-500/15 text-blue-600 dark:text-blue-400">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-500/14 text-blue-800 dark:text-sky-300">
               <Link2 size={19} />
             </span>
             <div>
@@ -135,7 +135,7 @@ export function GuidesAndGradesView({
         {addingPin && (
           <form
             onSubmit={handleSavePin}
-            className="glass-tile mt-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-12"
+            className="mt-4 grid grid-cols-1 gap-3 border-t border-[var(--glass-border-subtle)] pt-4 sm:grid-cols-12"
           >
             <input
               required
@@ -164,22 +164,17 @@ export function GuidesAndGradesView({
           </form>
         )}
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 divide-y divide-[var(--glass-border-subtle)] border-t border-[var(--glass-border-subtle)] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3">
           {pinnedResources.map((pin) => (
             <div
               key={pin.id}
-              className="glass-tile group flex items-center justify-between gap-3 p-3.5"
+              className="glass-row group flex items-center justify-between gap-3 px-3 py-3.5"
             >
-              <a
-                href={pin.url}
-                target="_blank"
-                rel="noreferrer"
-                className="min-w-0 flex-1"
-              >
-                <span className="rounded-full bg-blue-500/12 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:text-blue-300">
+              <a href={pin.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1">
+                <span className="rounded-full bg-blue-500/14 px-2.5 py-0.5 text-xs font-bold text-blue-900 dark:text-sky-200">
                   {pin.category}
                 </span>
-                <div className="mt-1.5 flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)] group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                <div className="mt-1.5 flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)] group-hover:text-blue-700 dark:group-hover:text-sky-300">
                   <span className="truncate">{pin.label}</span>
                   <ArrowUpRight size={14} className="shrink-0" />
                 </div>
@@ -187,10 +182,10 @@ export function GuidesAndGradesView({
               <button
                 type="button"
                 onClick={() => onDeletePinned(pin.id)}
-                className="rounded-lg p-1.5 text-[var(--text-muted)] opacity-60 transition hover:bg-rose-500/12 hover:text-rose-600 hover:opacity-100"
+                className="rounded-lg p-1.5 text-[var(--text-muted)] opacity-75 transition hover:bg-rose-500/12 hover:text-rose-700 hover:opacity-100"
                 title="Gỡ tài liệu ghim"
               >
-                <Trash2 size={13} />
+                <Trash2 size={14} />
               </button>
             </div>
           ))}
@@ -201,7 +196,7 @@ export function GuidesAndGradesView({
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <BookMarked size={20} className="text-indigo-600 dark:text-indigo-400" />
+            <BookMarked size={20} className="text-blue-700 dark:text-sky-400" />
             <div>
               <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
                 Cẩm nang ôn thi & Bộ tính điểm dự kiến (Hệ số 1-2-7 / 1-3-6)
@@ -239,7 +234,9 @@ export function GuidesAndGradesView({
                 <select
                   className="glass-input mt-1 !text-sm"
                   value={newWeightPreset}
-                  onChange={(e) => setNewWeightPreset(e.target.value as '1-2-7' | '1-3-6' | '2-3-5')}
+                  onChange={(e) =>
+                    setNewWeightPreset(e.target.value as '1-2-7' | '1-3-6' | '2-3-5')
+                  }
                 >
                   <option value="1-2-7">Hệ số 1 - 2 - 7</option>
                   <option value="1-3-6">Hệ số 1 - 3 - 6</option>
@@ -270,7 +267,10 @@ export function GuidesAndGradesView({
             const isEditing = editingGuideId === g.id;
 
             return (
-              <article key={g.id} className="glass-surface flex flex-col justify-between p-5 sm:p-6">
+              <article
+                key={g.id}
+                className="glass-surface flex flex-col justify-between p-5 sm:p-6"
+              >
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -317,22 +317,22 @@ export function GuidesAndGradesView({
                         onChange={(e) => setDraftContent(e.target.value)}
                       />
                     ) : (
-                      <p className="text-xs leading-relaxed whitespace-pre-line text-[var(--text-secondary)]">
+                      <p className="text-sm leading-relaxed whitespace-pre-line text-[var(--text-secondary)]">
                         {g.content}
                       </p>
                     )}
                   </div>
                 </div>
 
-                {/* Grade Calculator Box */}
-                <div className="glass-tile mt-5 p-4">
+                {/* Seamless Grade Calculator Section (Hairline divider instead of nested box!) */}
+                <div className="mt-5 border-t border-[var(--glass-border-subtle)] pt-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--text-primary)]">
-                      <Calculator size={14} className="text-blue-600 dark:text-blue-400" />
+                      <Calculator size={15} className="text-blue-700 dark:text-sky-400" />
                       Dự tính điểm tổng kết
                     </span>
 
-                    <div className="flex items-center gap-1 text-[11px]">
+                    <div className="flex items-center gap-1 text-xs">
                       <span className="text-[var(--text-muted)]">Mục tiêu:</span>
                       {[
                         { label: 'A (8.5)', val: 8.5 },
@@ -343,10 +343,10 @@ export function GuidesAndGradesView({
                           key={opt.val}
                           type="button"
                           onClick={() => onUpdateGuide({ ...g, targetGrade: opt.val })}
-                          className={`rounded-full px-2 py-0.5 font-bold transition ${
+                          className={`rounded-full px-2.5 py-0.5 font-bold transition ${
                             g.targetGrade === opt.val
-                              ? 'bg-blue-600 text-white'
-                              : 'bg-white/40 text-[var(--text-secondary)] dark:bg-white/10'
+                              ? 'bg-blue-700 text-white'
+                              : 'bg-black/5 text-[var(--text-secondary)] dark:bg-white/10'
                           }`}
                         >
                           {opt.label}
@@ -357,7 +357,10 @@ export function GuidesAndGradesView({
 
                   <div className="mt-3 grid grid-cols-3 gap-2.5">
                     {([0, 1, 2] as const).map((idx) => (
-                      <label key={idx} className="block text-[10.5px] font-semibold text-[var(--text-muted)]">
+                      <label
+                        key={idx}
+                        className="block text-xs font-semibold text-[var(--text-secondary)]"
+                      >
                         <span className="block truncate">{g.weightLabels[idx]}</span>
                         <input
                           type="number"
@@ -373,24 +376,26 @@ export function GuidesAndGradesView({
                     ))}
                   </div>
 
-                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--glass-border-subtle)] pt-3 text-xs">
+                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 pt-2 text-xs">
                     <div>
                       {calc.finalScore !== null ? (
                         <div className="flex items-center gap-2">
                           <span className="text-[var(--text-muted)]">Tổng kết:</span>
-                          <strong className="text-base font-extrabold text-emerald-600 dark:text-emerald-400">
+                          <strong className="text-base font-extrabold text-emerald-800 dark:text-emerald-300">
                             {calc.finalScore}
                           </strong>
-                          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                          <span className="rounded-full bg-emerald-500/16 px-2.5 py-0.5 text-xs font-bold text-emerald-900 dark:text-emerald-200">
                             {calc.letter} · GPA {calc.gpa4.toFixed(1)}
                           </span>
                         </div>
                       ) : calc.partialAvg !== null ? (
                         <div className="text-[var(--text-secondary)]">
-                          TB hiện tại: <strong className="text-[var(--text-primary)]">{calc.partialAvg}</strong> ({calc.letter})
+                          TB hiện tại:{' '}
+                          <strong className="text-[var(--text-primary)]">{calc.partialAvg}</strong> (
+                          {calc.letter})
                         </div>
                       ) : (
-                        <div className="text-[11px] text-[var(--text-muted)]">
+                        <div className="text-xs text-[var(--text-muted)]">
                           Nhập điểm quá trình & giữa kỳ để dự đoán điểm cuối kỳ cần đạt.
                         </div>
                       )}
@@ -398,18 +403,18 @@ export function GuidesAndGradesView({
 
                     {calc.neededFinal !== null && g.scores[2] === null && (
                       <div
-                        className={`rounded-xl px-2.5 py-1 text-[11px] font-bold ${
+                        className={`rounded-xl px-2.5 py-1 text-xs font-bold ${
                           calc.neededFinal > 10
-                            ? 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+                            ? 'bg-rose-500/15 text-rose-800 dark:text-rose-200'
                             : calc.neededFinal <= 7.5
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                            : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            ? 'bg-emerald-500/16 text-emerald-900 dark:text-emerald-200'
+                            : 'bg-amber-500/18 text-amber-900 dark:text-amber-200'
                         }`}
                       >
                         {calc.neededFinal > 10
-                          ? `Cần >10đ cuối kỳ (vượt trần)`
+                          ? 'Cần >10đ cuối kỳ (vượt trần)'
                           : calc.neededFinal <= 0
-                          ? `Đã chắc chắn đạt mục tiêu!`
+                          ? 'Đã chắc chắn đạt mục tiêu!'
                           : `Cần ≥ ${calc.neededFinal}đ cuối kỳ`}
                       </div>
                     )}
