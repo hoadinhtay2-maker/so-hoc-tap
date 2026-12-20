@@ -2,6 +2,9 @@ import { useMemo, useState } from 'react';
 import {
   BrainCircuit,
   Check,
+  ChevronDown,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Clock3,
   FileCheck2,
   Flag,
@@ -22,8 +25,10 @@ import {
   getEffectiveReviewDate,
   isDueForSRSReview,
   isLessonOverdue,
+  isPractical,
   statusLabel,
   subjectGroup,
+  subjectHexColor,
   subjectHue,
   todayISO,
   withProgress,
@@ -62,6 +67,7 @@ export function LessonsView({
     'default'
   );
   const [dragId, setDragId] = useState<string | null>(null);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
 
   const today = todayISO();
   const subjects = useMemo(() => [...new Set(lessons.map((l) => l.subject))], [lessons]);
@@ -108,6 +114,61 @@ export function LessonsView({
     return list;
   }, [lessons, groupFilter, subject, statusFilter, priorityFilter, query, sortBy, today]);
 
+  // Group filtered lessons by normalized subject group for the Accordion Table view
+  const groupedSections = useMemo(() => {
+    const map = new Map<string, Lesson[]>();
+    filtered.forEach((l) => {
+      const grp = subjectGroup(l.subject);
+      if (!map.has(grp)) map.set(grp, []);
+      map.get(grp)!.push(l);
+    });
+    return [...map.entries()].map(([name, items]) => {
+      const done = items.filter((i) => i.status === 'Finish').length;
+      const practical = items.filter((i) => isPractical(i.subject)).length;
+      const average = items.length
+        ? Math.round(items.reduce((acc, i) => acc + i.progress, 0) / items.length)
+        : 0;
+      const dueCount = items.filter((i) => isDueForSRSReview(i, today)).length;
+      return {
+        name,
+        items,
+        done,
+        total: items.length,
+        practical,
+        average,
+        dueCount,
+        hue: subjectHue(name),
+        color: subjectHexColor(name),
+      };
+    });
+  }, [filtered, today]);
+
+  const autoExpandAll = Boolean(query.trim() || groupFilter || subject !== 'Tất cả môn');
+
+  const isGroupExpanded = (name: string) => {
+    if (name in expandedGroups) return expandedGroups[name];
+    return autoExpandAll;
+  };
+
+  const toggleGroup = (name: string) => {
+    setExpandedGroups((prev) => ({
+      ...prev,
+      [name]: !isGroupExpanded(name),
+    }));
+  };
+
+  const allExpanded =
+    groupedSections.length > 0 && groupedSections.every((g) => isGroupExpanded(g.name));
+
+  const toggleExpandAll = () => {
+    const nextVal = !allExpanded;
+    const next: Record<string, boolean> = {};
+    groupedSections.forEach((g) => {
+      next[g.name] = nextVal;
+    });
+    setExpandedGroups(next);
+  };
+
   const counts = useMemo(() => {
     return {
       all: lessons.length,
@@ -142,7 +203,7 @@ export function LessonsView({
   const priorityPill = (p?: LessonPriority) => {
     if (p === 'high') {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/14 px-2.5 py-0.5 text-xs font-bold text-rose-800 dark:text-rose-200">
+        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/14 px-2 py-0.5 text-xs font-bold text-rose-800 dark:text-rose-200">
           <Flag size={11} />
           Cao
         </span>
@@ -150,7 +211,7 @@ export function LessonsView({
     }
     if (p === 'low') {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/14 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+        <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/14 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
           Thấp
         </span>
       );
@@ -197,7 +258,9 @@ export function LessonsView({
               </span>
             </h2>
             <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              Quản lý toàn bộ bài giảng lý thuyết, thực tập (TT.), Docs – Minmin và chu kỳ ôn tập SRS.
+              {viewMode === 'table'
+                ? 'Chia theo từng môn học — bấm vào tên môn để xổ danh sách bài học bên trong.'
+                : 'Kéo thả hoặc bấm nút nhanh để chuyển cột — mỗi cột có thanh cuộn riêng gọn gàng.'}
             </p>
           </div>
 
@@ -214,7 +277,7 @@ export function LessonsView({
                 }`}
               >
                 <TableIcon size={14} />
-                Bảng
+                Theo môn
               </button>
               <button
                 type="button"
@@ -229,6 +292,17 @@ export function LessonsView({
                 Kanban
               </button>
             </div>
+
+            {viewMode === 'table' && groupedSections.length > 0 && (
+              <button
+                type="button"
+                onClick={toggleExpandAll}
+                className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
+              >
+                {allExpanded ? <ChevronsDownUp size={14} /> : <ChevronsUpDown size={14} />}
+                {allExpanded ? 'Thu gọn tất cả' : 'Mở tất cả'}
+              </button>
+            )}
 
             <button
               type="button"
@@ -357,7 +431,7 @@ export function LessonsView({
         )}
       </section>
 
-      {/* Main Content: Table OR Kanban */}
+      {/* Main Content: Subject-Grouped Accordion Table OR Compact Scrollable Kanban */}
       {filtered.length === 0 ? (
         <div className="glass-surface p-12 text-center">
           <p className="text-sm font-semibold text-[var(--text-secondary)]">
@@ -378,158 +452,241 @@ export function LessonsView({
           </button>
         </div>
       ) : viewMode === 'table' ? (
-        <section className="glass-surface overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[840px] border-collapse text-left">
-              <thead>
-                <tr className="border-b border-[var(--glass-border-subtle)] bg-white/35 text-xs font-bold tracking-wide text-[var(--text-muted)] uppercase dark:bg-white/5">
-                  <th className="py-3.5 pr-3 pl-5">Bài học & Môn</th>
-                  <th className="px-3 py-3.5">Trạng thái</th>
-                  <th className="px-3 py-3.5">Tiến độ</th>
-                  <th className="px-3 py-3.5">Lịch ôn SRS / Mốc 7d</th>
-                  <th className="px-3 py-3.5 text-center">Docs</th>
-                  <th className="py-3.5 pr-5 pl-3 text-right">Thao tác nhanh</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--glass-border-subtle)]">
-                {filtered.map((l) => {
-                  const due7 = classicDeadline7d(l);
-                  const overdue = isLessonOverdue(l, today);
-                  const dueSRS = isDueForSRSReview(l, today);
-                  const nextRev = getEffectiveReviewDate(l);
-                  const stage = l.srsStage ?? 0;
-
-                  return (
-                    <tr
-                      key={l.id}
-                      className="transition-colors hover:bg-white/48 dark:hover:bg-white/6"
+        /* SUBJECT-GROUPED ACCORDION TABLE (Click subject header to expand its lessons) */
+        <section className="glass-surface divide-y divide-[var(--glass-border-subtle)] overflow-hidden">
+          {groupedSections.map((group) => {
+            const expanded = isGroupExpanded(group.name);
+            return (
+              <div key={group.name}>
+                {/* Collapsible Subject Header Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-white/45 dark:hover:bg-white/5">
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.name)}
+                    aria-expanded={expanded}
+                    className="flex min-w-0 flex-1 items-center gap-3.5 text-left"
+                  >
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl hue-${group.hue}`}
                     >
-                      <td className="max-w-[340px] py-3.5 pr-3 pl-5">
-                        <button
-                          type="button"
-                          onClick={() => onOpenLesson(l)}
-                          className="block text-left text-sm font-bold whitespace-pre-line text-[var(--text-primary)] transition hover:text-blue-700 dark:hover:text-sky-300"
-                        >
-                          {l.title}
-                        </button>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold hue-${subjectHue(l.subject)}`}
-                          >
-                            <SubjectIcon subject={l.subject} size={12} />
-                            {l.subject}
-                          </span>
-                          {priorityPill(l.priority)}
-                          {(l.studyMinutes || 0) > 0 && (
-                            <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
-                              <Timer size={12} />
-                              {l.studyMinutes}p
-                            </span>
-                          )}
-                        </div>
-                      </td>
+                      <SubjectIcon subject={group.name} size={18} />
+                    </span>
 
-                      <td className="px-3 py-3.5 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${
-                            l.status === 'Finish'
-                              ? 'bg-emerald-500/16 text-emerald-900 dark:text-emerald-200'
-                              : l.status === 'Đang học'
-                              ? 'bg-blue-500/16 text-blue-900 dark:text-sky-200'
-                              : 'bg-amber-500/18 text-amber-900 dark:text-amber-200'
-                          }`}
-                        >
-                          {l.status === 'Finish' && <Check size={12} />}
-                          {statusLabel(l.status)}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate text-sm font-extrabold text-[var(--text-primary)]">
+                          {group.name}
                         </span>
-                      </td>
-
-                      <td className="px-3 py-3.5">
-                        <div className="flex w-28 items-center gap-2">
-                          <div className="liquid-progress-track !h-2 flex-1">
-                            <div
-                              className="liquid-progress-fill"
-                              style={{ width: `${l.progress}%` }}
-                            />
-                          </div>
-                          <span className="w-9 text-right text-xs font-bold text-[var(--text-secondary)]">
-                            {l.progress}%
+                        <span className="rounded-full bg-black/6 px-2.5 py-0.5 text-xs font-bold text-[var(--text-secondary)] dark:bg-white/10">
+                          {group.done}/{group.total} bài
+                        </span>
+                        {group.practical > 0 && (
+                          <span className="text-xs font-medium text-[var(--text-muted)]">
+                            ({group.total - group.practical} LT · {group.practical} TT)
                           </span>
-                        </div>
-                      </td>
+                        )}
+                        {group.dueCount > 0 && (
+                          <span className="rounded-full bg-amber-500/18 px-2 py-0.5 text-xs font-bold text-amber-900 dark:text-amber-200">
+                            {group.dueCount} cần ôn
+                          </span>
+                        )}
+                      </div>
+                    </div>
 
-                      <td className="px-3 py-3.5 text-xs whitespace-nowrap">
+                    {/* Subject inline progress bar */}
+                    <div className="hidden w-40 items-center gap-2.5 sm:flex">
+                      <div className="liquid-progress-track !h-2 flex-1">
                         <div
-                          className={`font-semibold ${
-                            overdue || dueSRS
-                              ? 'text-amber-800 dark:text-amber-300'
-                              : 'text-[var(--text-primary)]'
-                          }`}
-                        >
-                          {nextRev ? formatDateVN(nextRev) : due7 ? formatDateVN(due7) : 'Chưa đặt'}
-                        </div>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-                          <span>Học: {formatDateVN(l.studyDate)}</span>
-                          {stage > 0 && (
-                            <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap text-cyan-900 dark:text-cyan-200">
-                              SRS {stage}/{SRS_INTERVALS.length}
-                            </span>
-                          )}
-                        </div>
-                      </td>
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{ width: `${group.average}%`, background: group.color }}
+                        />
+                      </div>
+                      <span className="w-10 text-right text-xs font-extrabold text-[var(--text-secondary)]">
+                        {group.average}%
+                      </span>
+                    </div>
 
-                      <td className="px-3 py-3.5 text-center">
-                        <button
-                          type="button"
-                          onClick={() => onQuickSaveLesson({ ...l, docs: !l.docs })}
-                          title={`Docs - Minmin: ${l.docs ? 'Đã xong' : 'Chưa xong'}`}
-                          className={`inline-flex h-8 w-8 items-center justify-center rounded-xl border transition ${
-                            l.docs
-                              ? 'border-emerald-600/35 bg-emerald-500/18 text-emerald-800 dark:text-emerald-200'
-                              : 'border-[var(--glass-border-subtle)] bg-white/35 text-[var(--text-muted)] hover:border-blue-500 dark:bg-white/5'
-                          }`}
-                        >
-                          <FileCheck2 size={15} />
-                        </button>
-                      </td>
+                    <ChevronDown
+                      size={18}
+                      className={`shrink-0 text-[var(--text-secondary)] transition-transform duration-200 ${
+                        expanded ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
 
-                      <td className="py-3.5 pr-5 pl-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                          {dueSRS && (
-                            <button
-                              type="button"
-                              onClick={() => onReviewDone(l)}
-                              className="inline-flex items-center gap-1 rounded-full bg-emerald-500/16 px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-emerald-900 transition hover:bg-emerald-500/28 dark:text-emerald-200"
-                              title="Xác nhận ôn xong vòng SRS này"
-                            >
-                              <BrainCircuit size={13} />
-                              Ôn ✓
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => onStartPomodoroForLesson(l)}
-                            className="btn-liquid-glass !px-2.5 !py-1.5 !text-xs whitespace-nowrap"
-                            title="Bắt đầu đồng hồ Pomodoro cho bài này"
-                          >
-                            <Play size={12} />
-                            Focus
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <div className="border-t border-[var(--glass-border-subtle)] px-5 py-3 text-xs text-[var(--text-muted)]">
-            Mẹo: Bấm vào tên bài học để mở chi tiết, xem video YouTube nhúng, ghi chú & điều chỉnh tiến độ.
+                  <button
+                    type="button"
+                    onClick={() => onNewLesson(group.name)}
+                    className="btn-liquid-glass !px-2.5 !py-1.5 !text-xs"
+                    title={`Thêm bài mới vào môn ${group.name}`}
+                  >
+                    <Plus size={13} />
+                    <span className="hidden sm:inline">Thêm bài</span>
+                  </button>
+                </div>
+
+                {/* Expanded Subject Lessons Sub-table */}
+                {expanded && (
+                  <div className="animate-pop-in border-t border-[var(--glass-border-subtle)] bg-white/25 dark:bg-white/[0.02]">
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[820px] border-collapse text-left">
+                        <thead>
+                          <tr className="border-b border-[var(--glass-border-subtle)] bg-black/[0.025] text-xs font-bold tracking-wide text-[var(--text-muted)] uppercase dark:bg-white/[0.03]">
+                            <th className="py-2.5 pr-3 pl-12">Bài học</th>
+                            <th className="px-3 py-2.5">Trạng thái</th>
+                            <th className="px-3 py-2.5">Tiến độ</th>
+                            <th className="px-3 py-2.5">Lịch ôn SRS / Mốc 7d</th>
+                            <th className="px-3 py-2.5 text-center">Docs</th>
+                            <th className="py-2.5 pr-5 pl-3 text-right">Thao tác nhanh</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--glass-border-subtle)]">
+                          {group.items.map((l) => {
+                            const due7 = classicDeadline7d(l);
+                            const overdue = isLessonOverdue(l, today);
+                            const dueSRS = isDueForSRSReview(l, today);
+                            const nextRev = getEffectiveReviewDate(l);
+                            const stage = l.srsStage ?? 0;
+
+                            return (
+                              <tr
+                                key={l.id}
+                                className="transition-colors hover:bg-white/55 dark:hover:bg-white/6"
+                              >
+                                <td className="max-w-[360px] py-3 pr-3 pl-12">
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenLesson(l)}
+                                    className="block text-left text-sm font-bold whitespace-pre-line text-[var(--text-primary)] transition hover:text-blue-700 dark:hover:text-sky-300"
+                                  >
+                                    {l.title}
+                                  </button>
+                                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                    {isPractical(l.subject) && (
+                                      <span className="rounded-full bg-blue-500/14 px-2 py-0.5 text-xs font-bold text-blue-900 dark:text-sky-200">
+                                        Thực tập (TT.)
+                                      </span>
+                                    )}
+                                    {priorityPill(l.priority)}
+                                    {(l.studyMinutes || 0) > 0 && (
+                                      <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
+                                        <Timer size={12} />
+                                        {l.studyMinutes}p
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+
+                                <td className="px-3 py-3 whitespace-nowrap">
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${
+                                      l.status === 'Finish'
+                                        ? 'bg-emerald-500/16 text-emerald-900 dark:text-emerald-200'
+                                        : l.status === 'Đang học'
+                                        ? 'bg-blue-500/16 text-blue-900 dark:text-sky-200'
+                                        : 'bg-amber-500/18 text-amber-900 dark:text-amber-200'
+                                    }`}
+                                  >
+                                    {l.status === 'Finish' && <Check size={12} />}
+                                    {statusLabel(l.status)}
+                                  </span>
+                                </td>
+
+                                <td className="px-3 py-3">
+                                  <div className="flex w-28 items-center gap-2">
+                                    <div className="liquid-progress-track !h-2 flex-1">
+                                      <div
+                                        className="liquid-progress-fill"
+                                        style={{ width: `${l.progress}%` }}
+                                      />
+                                    </div>
+                                    <span className="w-9 text-right text-xs font-bold text-[var(--text-secondary)]">
+                                      {l.progress}%
+                                    </span>
+                                  </div>
+                                </td>
+
+                                <td className="px-3 py-3 text-xs whitespace-nowrap">
+                                  <div
+                                    className={`font-semibold ${
+                                      overdue || dueSRS
+                                        ? 'text-amber-800 dark:text-amber-300'
+                                        : 'text-[var(--text-primary)]'
+                                    }`}
+                                  >
+                                    {nextRev
+                                      ? formatDateVN(nextRev)
+                                      : due7
+                                      ? formatDateVN(due7)
+                                      : 'Chưa đặt'}
+                                  </div>
+                                  <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+                                    <span>Học: {formatDateVN(l.studyDate)}</span>
+                                    {stage > 0 && (
+                                      <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap text-cyan-900 dark:text-cyan-200">
+                                        SRS {stage}/{SRS_INTERVALS.length}
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+
+                                <td className="px-3 py-3 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => onQuickSaveLesson({ ...l, docs: !l.docs })}
+                                    title={`Docs - Minmin: ${l.docs ? 'Đã xong' : 'Chưa xong'}`}
+                                    className={`inline-flex h-8 w-8 items-center justify-center rounded-xl border transition ${
+                                      l.docs
+                                        ? 'border-emerald-600/35 bg-emerald-500/18 text-emerald-800 dark:text-emerald-200'
+                                        : 'border-[var(--glass-border-subtle)] bg-white/35 text-[var(--text-muted)] hover:border-blue-500 dark:bg-white/5'
+                                    }`}
+                                  >
+                                    <FileCheck2 size={15} />
+                                  </button>
+                                </td>
+
+                                <td className="py-3 pr-5 pl-3 text-right whitespace-nowrap">
+                                  <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                                    {dueSRS && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onReviewDone(l)}
+                                        className="inline-flex items-center gap-1 rounded-full bg-emerald-500/16 px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-emerald-900 transition hover:bg-emerald-500/28 dark:text-emerald-200"
+                                        title="Xác nhận ôn xong vòng SRS này"
+                                      >
+                                        <BrainCircuit size={13} />
+                                        Ôn ✓
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => onStartPomodoroForLesson(l)}
+                                      className="btn-liquid-glass !px-2.5 !py-1.5 !text-xs whitespace-nowrap"
+                                      title="Bắt đầu đồng hồ Pomodoro cho bài này"
+                                    >
+                                      <Play size={12} />
+                                      Focus
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <div className="px-5 py-3 text-xs text-[var(--text-muted)]">
+            Mẹo: Bấm vào từng môn để xổ danh sách bài học, bấm vào tên bài để xem video YouTube nhúng, ghi chú & cập nhật tiến độ.
           </div>
         </section>
       ) : (
-        /* Kanban Board View — Borderless columns holding crisp standalone Liquid Glass cards (no card-in-card!) */
-        <section className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        /* COMPACT SCROLLABLE KANBAN BOARD (Fixed column height + internal scrollbars, smaller cards!) */
+        <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {kanbanColumns.map((col) => {
             const colLessons = filtered.filter((l) => l.status === col.status);
             return (
@@ -537,10 +694,11 @@ export function LessonsView({
                 key={col.status}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={() => handleDropColumn(col.status)}
-                className="flex min-h-[420px] flex-col"
+                className="flex flex-col"
               >
+                {/* Sticky Column Header */}
                 <div
-                  className={`flex items-center justify-between rounded-2xl bg-gradient-to-r ${col.accent} px-4 py-3`}
+                  className={`flex items-center justify-between rounded-2xl bg-gradient-to-r ${col.accent} px-4 py-2.5`}
                 >
                   <span className="text-sm font-extrabold text-[var(--text-primary)]">
                     {col.title}
@@ -550,7 +708,8 @@ export function LessonsView({
                   </span>
                 </div>
 
-                <div className="mt-3 flex flex-1 flex-col gap-3">
+                {/* Constrained Scrollable Column Track */}
+                <div className="mt-2.5 flex h-[470px] flex-col gap-2 overflow-y-auto pr-1.5 pb-1 lg:h-[520px]">
                   {colLessons.length === 0 ? (
                     <div className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-[var(--glass-border-subtle)] p-6 text-center text-xs text-[var(--text-muted)]">
                       Kéo thả bài học vào cột này
@@ -564,63 +723,67 @@ export function LessonsView({
                           draggable
                           onDragStart={() => setDragId(l.id)}
                           onDragEnd={() => setDragId(null)}
-                          className="glass-surface glass-interactive cursor-grab p-4 active:cursor-grabbing"
+                          className="glass-surface shrink-0 cursor-grab !rounded-2xl px-3.5 py-2.5 active:cursor-grabbing"
                         >
-                          <div className="flex items-start justify-between gap-2">
+                          {/* Compact Row 1: Subject badge + Priority + % */}
+                          <div className="flex items-center justify-between gap-2">
                             <span
-                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold hue-${subjectHue(l.subject)}`}
+                              className={`inline-flex max-w-[72%] items-center gap-1 truncate rounded-full px-2 py-0.5 text-xs font-semibold hue-${subjectHue(l.subject)}`}
                             >
-                              <SubjectIcon subject={l.subject} size={12} />
-                              {l.subject}
+                              <SubjectIcon subject={l.subject} size={11} className="shrink-0" />
+                              <span className="truncate">{l.subject}</span>
                             </span>
-                            {priorityPill(l.priority)}
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {priorityPill(l.priority)}
+                              <span className="text-xs font-bold text-[var(--text-secondary)]">
+                                {l.progress}%
+                              </span>
+                            </div>
                           </div>
 
+                          {/* Compact Row 2: Lesson Title */}
                           <button
                             type="button"
                             onClick={() => onOpenLesson(l)}
-                            className="mt-2.5 block text-left text-sm font-bold whitespace-pre-line text-[var(--text-primary)] hover:text-blue-700 dark:hover:text-sky-300"
+                            className="mt-1.5 line-clamp-2 block text-left text-xs font-bold leading-snug text-[var(--text-primary)] hover:text-blue-700 dark:hover:text-sky-300"
                           >
-                            {l.title}
+                            {l.title.replace(/\n+/g, ' · ')}
                           </button>
 
-                          <div className="mt-3 flex items-center gap-2">
-                            <div className="liquid-progress-track !h-1.5 flex-1">
-                              <div
-                                className="liquid-progress-fill"
-                                style={{ width: `${l.progress}%` }}
-                              />
-                            </div>
-                            <span className="text-xs font-bold text-[var(--text-secondary)]">
-                              {l.progress}%
-                            </span>
+                          {/* Slim Progress Bar */}
+                          <div className="liquid-progress-track mt-2 !h-1">
+                            <div
+                              className="liquid-progress-fill"
+                              style={{ width: `${l.progress}%` }}
+                            />
                           </div>
 
-                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--glass-border-subtle)] pt-2.5 text-xs text-[var(--text-muted)]">
+                          {/* Compact Row 3: Date + Quick Actions */}
+                          <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
                             <span
-                              className={`inline-flex items-center gap-1 ${
+                              className={`inline-flex items-center gap-1 truncate ${
                                 overdue ? 'font-bold text-amber-800 dark:text-amber-300' : ''
                               }`}
                             >
-                              <Clock3 size={12} />
-                              {l.studyDate ? formatDateVN(l.studyDate) : 'Chưa đặt ngày'}
+                              <Clock3 size={11} className="shrink-0" />
+                              {l.studyDate ? formatDateVN(l.studyDate) : 'Chưa đặt'}
                             </span>
 
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex shrink-0 items-center gap-1">
                               {col.status !== 'Đang học' && (
                                 <button
                                   type="button"
                                   onClick={() => moveLessonToStatus(l, 'Đang học')}
-                                  className="rounded-full bg-blue-500/14 px-2.5 py-1 text-xs font-bold text-blue-900 hover:bg-blue-500/24 dark:text-sky-200"
+                                  className="rounded-full bg-blue-500/14 px-2 py-0.5 text-xs font-bold text-blue-900 hover:bg-blue-500/24 dark:text-sky-200"
                                 >
-                                  Đang học
+                                  Học
                                 </button>
                               )}
                               {col.status !== 'Finish' && (
                                 <button
                                   type="button"
                                   onClick={() => moveLessonToStatus(l, 'Finish')}
-                                  className="rounded-full bg-emerald-500/16 px-2.5 py-1 text-xs font-bold text-emerald-900 hover:bg-emerald-500/26 dark:text-emerald-200"
+                                  className="rounded-full bg-emerald-500/16 px-2 py-0.5 text-xs font-bold text-emerald-900 hover:bg-emerald-500/26 dark:text-emerald-200"
                                 >
                                   Xong ✓
                                 </button>
@@ -628,7 +791,7 @@ export function LessonsView({
                               <button
                                 type="button"
                                 onClick={() => onStartPomodoroForLesson(l)}
-                                className="rounded-full bg-sky-500/15 p-1.5 text-sky-900 hover:bg-sky-500/25 dark:text-sky-200"
+                                className="rounded-full bg-sky-500/15 p-1 text-sky-900 hover:bg-sky-500/25 dark:text-sky-200"
                                 title="Focus Pomodoro"
                               >
                                 <Play size={11} />
