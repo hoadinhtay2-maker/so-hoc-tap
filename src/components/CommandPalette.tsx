@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Archive,
   BookOpen,
   CalendarDays,
   Cloud,
@@ -21,6 +22,7 @@ interface CommandPaletteProps {
   onNavigate: (tab: 'dashboard' | 'lessons' | 'calendar' | 'guides') => void;
   onNewLesson: () => void;
   onToggleTheme: () => void;
+  onOpenSemester: () => void;
   onOpenSync: () => void;
   onOpenPomodoro: () => void;
   onClose: () => void;
@@ -33,6 +35,7 @@ export function CommandPalette({
   onNavigate,
   onNewLesson,
   onToggleTheme,
+  onOpenSemester,
   onOpenSync,
   onOpenPomodoro,
   onClose,
@@ -88,6 +91,14 @@ export function CommandPalette({
       run: () => {
         onClose();
         onOpenPomodoro();
+      },
+    },
+    {
+      label: 'Đóng gói học kỳ & Tạo kỳ mới',
+      icon: Archive,
+      run: () => {
+        onClose();
+        onOpenSemester();
       },
     },
     {

@@ -12,7 +12,6 @@ export interface Lesson {
   links: string;
   docs: boolean;
   note: string;
-  // Upgraded fields (optional for full backward compatibility with Sheet/seed)
   priority?: LessonPriority;
   srsStage?: number; // 0..5 corresponding to [1, 3, 7, 14, 30] days
   nextReviewDate?: string; // YYYY-MM-DD
@@ -57,11 +56,49 @@ export interface PinnedResource {
 export interface SubjectGuide {
   id: string;
   subject: string;
-  weights: [number, number, number]; // e.g., [1, 2, 7] or [1, 3, 6]
+  weights: [number, number, number];
   weightLabels: [string, string, string];
   scores: [number | null, number | null, number | null];
-  targetGrade: number; // e.g., 8.5 for A, 8.0 for B+
+  targetGrade: number;
   content: string;
+}
+
+export interface SemesterMeta {
+  id: string;
+  name: string; // e.g. "Năm 3 · Học kỳ I"
+  academicYear: string; // e.g. "2026"
+  startDate: string; // YYYY-MM-DD
+  note?: string;
+}
+
+export interface SemesterSnapshot {
+  lessons: Lesson[];
+  events: StudyEvent[];
+  sessions: StudySessionLog[];
+  goals: StudyGoals;
+  pinnedResources: PinnedResource[];
+  guides: SubjectGuide[];
+}
+
+export interface ArchivedSemesterSummary {
+  totalLessons: number;
+  completedLessons: number;
+  completionPercent: number;
+  totalStudyMinutes: number;
+  subjectCount: number;
+  estimatedGpa4: number | null;
+  bestStreak: number;
+}
+
+export interface ArchivedSemester {
+  id: string;
+  name: string;
+  academicYear: string;
+  startDate: string;
+  archivedAt: string; // ISO string
+  note?: string;
+  summary: ArchivedSemesterSummary;
+  snapshot: SemesterSnapshot;
 }
 
 export interface SyncConfig {
@@ -73,6 +110,8 @@ export interface SyncConfig {
 
 export interface AppState {
   version: number;
+  currentSemester: SemesterMeta;
+  archivedSemesters: ArchivedSemester[];
   lessons: Lesson[];
   events: StudyEvent[];
   sessions: StudySessionLog[];

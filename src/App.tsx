@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Archive,
+  ArrowLeft,
   ArrowUpRight,
   BookMarked,
   BookOpen,
@@ -7,6 +9,7 @@ import {
   Check,
   Cloud,
   Command,
+  Eye,
   LayoutDashboard,
   Library,
   Moon,
@@ -15,21 +18,28 @@ import {
 } from 'lucide-react';
 import type {
   AppState,
+  ArchivedSemester,
   Lesson,
   PinnedResource,
+  SemesterMeta,
   StudyEvent,
   StudyGoals,
   SubjectGuide,
 } from '@/lib/types';
-import { clearAppState, loadAppState, saveAppState } from '@/lib/storage';
+import { buildArchiveFromState, clearAppState, loadAppState, saveAppState } from '@/lib/storage';
 import { advanceSRSStage, todayISO } from '@/lib/study-utils';
-import { pushToAppsScript } from '@/lib/sync';
+import { exportSemesterPackageJSON, pushToAppsScript } from '@/lib/sync';
 import { DashboardView } from './components/DashboardView';
 import { LessonsView } from './components/LessonsView';
 import { CalendarView } from './components/CalendarView';
 import { GuidesAndGradesView } from './components/GuidesAndGradesView';
 import { LessonModal } from './components/LessonModal';
 import { SyncModal } from './components/SyncModal';
+import {
+  SemesterModal,
+  buildStarterDataFromSubjects,
+  type StartNewSemesterPayload,
+} from './components/SemesterModal';
 import { PomodoroDock } from './components/PomodoroDock';
 import { CommandPalette } from './components/CommandPalette';
 
@@ -41,6 +51,8 @@ export default function App() {
   const [groupFilter, setGroupFilter] = useState<string | null>(null);
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
   const [syncOpen, setSyncOpen] = useState(false);
+  const [semesterOpen, setSemesterOpen] = useState(false);
+  const [viewingArchiveId, setViewingArchiveId] = useState<string | null>(null);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [calendarOpenAdd, setCalendarOpenAdd] = useState(false);
 
@@ -53,7 +65,7 @@ export default function App() {
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 3200);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3500);
   }, []);
 
   useEffect(() => {
@@ -102,13 +114,46 @@ export default function App() {
     return () => window.removeEventListener('keydown', handler);
   }, []);
 
-  const subjects = useMemo(
-    () => [...new Set(state.lessons.map((l) => l.subject))],
-    [state.lessons]
+  // Determine whether we're viewing an archived semester (read-only) or the active semester
+  const viewingArchive = useMemo(
+    () =>
+      viewingArchiveId
+        ? state.archivedSemesters.find((a) => a.id === viewingArchiveId) ?? null
+        : null,
+    [state.archivedSemesters, viewingArchiveId]
   );
+
+  const isArchivePreview = Boolean(viewingArchive);
+
+  const displayedSemesterLabel = viewingArchive
+    ? `${viewingArchive.name} · ${viewingArchive.academicYear}`
+    : `${state.currentSemester.name} · ${state.currentSemester.academicYear}`;
+
+  const displayedLessons = viewingArchive ? viewingArchive.snapshot.lessons : state.lessons;
+  const displayedEvents = viewingArchive ? viewingArchive.snapshot.events : state.events;
+  const displayedSessions = viewingArchive ? viewingArchive.snapshot.sessions : state.sessions;
+  const displayedGoals = viewingArchive ? viewingArchive.snapshot.goals : state.goals;
+  const displayedPinned = viewingArchive
+    ? viewingArchive.snapshot.pinnedResources
+    : state.pinnedResources;
+  const displayedGuides = viewingArchive ? viewingArchive.snapshot.guides : state.guides;
+
+  const subjects = useMemo(
+    () => [...new Set(displayedLessons.map((l) => l.subject))],
+    [displayedLessons]
+  );
+
+  const guardWritable = useCallback(() => {
+    if (isArchivePreview) {
+      showToast('Đang xem lại học kỳ cũ (chỉ đọc). Hãy quay về kỳ hiện tại để chỉnh sửa.');
+      return false;
+    }
+    return true;
+  }, [isArchivePreview, showToast]);
 
   const handleSaveLesson = useCallback(
     (item: Lesson) => {
+      if (!guardWritable()) return;
       updateState((prev) => {
         const exists = prev.lessons.some((x) => x.id === item.id);
         const lessons = exists
@@ -119,11 +164,12 @@ export default function App() {
       setEditingLesson(null);
       showToast('Đã lưu bài học thành công');
     },
-    [updateState, showToast]
+    [guardWritable, updateState, showToast]
   );
 
   const handleDeleteLesson = useCallback(
     (id: string) => {
+      if (!guardWritable()) return;
       updateState((prev) => ({
         ...prev,
         lessons: prev.lessons.filter((l) => l.id !== id),
@@ -131,11 +177,12 @@ export default function App() {
       setEditingLesson(null);
       showToast('Đã xóa bài học');
     },
-    [updateState, showToast]
+    [guardWritable, updateState, showToast]
   );
 
   const handleReviewDone = useCallback(
     (lesson: Lesson) => {
+      if (!guardWritable()) return;
       const today = todayISO();
       const updated = advanceSRSStage(lesson, today);
       updateState((prev) => ({
@@ -160,11 +207,12 @@ export default function App() {
           : 'Tuyệt vời! Bài học đã hoàn tất đủ 5 vòng SRS!'
       );
     },
-    [updateState, showToast]
+    [guardWritable, updateState, showToast]
   );
 
   const handleLogFocusSession = useCallback(
     (minutes: number, lesson?: Lesson) => {
+      if (!guardWritable()) return;
       const today = todayISO();
       updateState((prev) => ({
         ...prev,
@@ -188,7 +236,7 @@ export default function App() {
       }));
       showToast(`Đã ghi nhận +${minutes} phút tập trung Pomodoro!`);
     },
-    [updateState, showToast]
+    [guardWritable, updateState, showToast]
   );
 
   const handleStartPomodoro = useCallback((lesson?: Lesson) => {
@@ -198,10 +246,11 @@ export default function App() {
 
   const handleNewLesson = useCallback(
     (defaultSubject?: string) => {
+      if (!guardWritable()) return;
       setEditingLesson({
         id: crypto.randomUUID(),
         title: '',
-        subject: defaultSubject || subjects[0] || 'Dược lý',
+        subject: defaultSubject || subjects[0] || 'Môn học mới',
         status: 'Chưa học',
         progress: 0,
         studyDate: todayISO(),
@@ -216,68 +265,230 @@ export default function App() {
         studyMinutes: 0,
       });
     },
-    [subjects]
+    [guardWritable, subjects]
   );
 
   const handleUpdateGoals = useCallback(
     (goals: StudyGoals) => {
+      if (!guardWritable()) return;
       updateState((prev) => ({ ...prev, goals }));
       showToast('Đã cập nhật mục tiêu học tập');
     },
-    [updateState, showToast]
+    [guardWritable, updateState, showToast]
   );
 
   const handleAddEvent = useCallback(
     (ev: StudyEvent) => {
+      if (!guardWritable()) return;
       updateState((prev) => ({ ...prev, events: [...prev.events, ev] }));
       showToast('Đã thêm lịch mới');
     },
-    [updateState, showToast]
+    [guardWritable, updateState, showToast]
   );
 
   const handleDeleteEvent = useCallback(
     (id: string) => {
+      if (!guardWritable()) return;
       updateState((prev) => ({ ...prev, events: prev.events.filter((e) => e.id !== id) }));
       showToast('Đã xóa lịch sự kiện');
     },
-    [updateState, showToast]
+    [guardWritable, updateState, showToast]
   );
 
   const handleAddPinned = useCallback(
     (item: PinnedResource) => {
+      if (!guardWritable()) return;
       updateState((prev) => ({ ...prev, pinnedResources: [...prev.pinnedResources, item] }));
       showToast('Đã ghim tài liệu mới');
     },
-    [updateState, showToast]
+    [guardWritable, updateState, showToast]
   );
 
   const handleDeletePinned = useCallback(
     (id: string) => {
+      if (!guardWritable()) return;
       updateState((prev) => ({
         ...prev,
         pinnedResources: prev.pinnedResources.filter((p) => p.id !== id),
       }));
       showToast('Đã gỡ tài liệu ghim');
     },
-    [updateState, showToast]
+    [guardWritable, updateState, showToast]
   );
 
   const handleUpdateGuide = useCallback(
     (guide: SubjectGuide) => {
+      if (!guardWritable()) return;
       updateState((prev) => ({
         ...prev,
         guides: prev.guides.map((g) => (g.id === guide.id ? guide : g)),
       }));
     },
-    [updateState]
+    [guardWritable, updateState]
   );
 
   const handleAddGuide = useCallback(
     (guide: SubjectGuide) => {
+      if (!guardWritable()) return;
       updateState((prev) => ({ ...prev, guides: [...prev.guides, guide] }));
       showToast('Đã thêm cẩm nang môn học mới');
     },
+    [guardWritable, updateState, showToast]
+  );
+
+  // ===== Semester Packaging & Lifecycle Handlers =====
+  const handleUpdateCurrentMeta = useCallback(
+    (meta: SemesterMeta) => {
+      updateState((prev) => ({ ...prev, currentSemester: meta }));
+      showToast(`Đã cập nhật tên học kỳ: ${meta.name}`);
+    },
     [updateState, showToast]
+  );
+
+  const handleSnapshotOnly = useCallback(
+    (archiveName: string, archiveYear: string, archiveNote: string, downloadJson: boolean) => {
+      const pkg = buildArchiveFromState(state, archiveName, archiveYear, archiveNote);
+      updateState((prev) => ({
+        ...prev,
+        archivedSemesters: [pkg, ...prev.archivedSemesters],
+      }));
+      if (downloadJson) {
+        exportSemesterPackageJSON(pkg);
+      }
+      showToast(`Đã đóng gói "${pkg.name}" vào Kho lưu trữ!`);
+    },
+    [state, updateState, showToast]
+  );
+
+  const handleArchiveAndStartNew = useCallback(
+    (payload: StartNewSemesterPayload) => {
+      const archivedPkg = buildArchiveFromState(
+        state,
+        payload.archiveName,
+        payload.archiveYear,
+        payload.archiveNote
+      );
+
+      if (payload.downloadArchiveJson) {
+        exportSemesterPackageJSON(archivedPkg);
+      }
+
+      const carriedLessons: Lesson[] = payload.carryUnfinishedLessons
+        ? state.lessons
+            .filter((l) => l.status !== 'Finish')
+            .map((l) => ({ ...structuredClone(l), id: crypto.randomUUID() }))
+        : [];
+
+      const starter = buildStarterDataFromSubjects(
+        payload.starterSubjects,
+        payload.createStarterLessonPerSubject,
+        payload.newSemester.startDate
+      );
+
+      const carriedGuides: SubjectGuide[] = payload.keepOldGuides
+        ? state.guides.map((g) => ({
+            ...structuredClone(g),
+            id: crypto.randomUUID(),
+            scores: [null, null, null],
+          }))
+        : [];
+
+      updateState((prev) => ({
+        ...prev,
+        currentSemester: payload.newSemester,
+        archivedSemesters: [archivedPkg, ...prev.archivedSemesters],
+        lessons: [...starter.lessons, ...carriedLessons],
+        events: [],
+        sessions: [],
+        pinnedResources: payload.keepPinnedResources ? prev.pinnedResources : [],
+        guides: [...starter.guides, ...carriedGuides],
+      }));
+
+      setViewingArchiveId(null);
+      setGroupFilter(null);
+      setPomoLessonId('');
+      setActiveTab('dashboard');
+      setSemesterOpen(false);
+      showToast(`Đã đóng gói "${archivedPkg.name}" và khởi tạo kỳ mới "${payload.newSemester.name}"!`);
+    },
+    [state, updateState, showToast]
+  );
+
+  const handleViewArchive = useCallback(
+    (archive: ArchivedSemester) => {
+      setViewingArchiveId(archive.id);
+      setGroupFilter(null);
+      setActiveTab('dashboard');
+      setSemesterOpen(false);
+      showToast(`Đang xem lại gói học kỳ: ${archive.name} (chế độ chỉ đọc)`);
+    },
+    [showToast]
+  );
+
+  const handleRestoreArchive = useCallback(
+    (archive: ArchivedSemester) => {
+      // Automatically archive current active semester first if it has any lessons/events/guides so nothing is lost
+      const hasCurrentData =
+        state.lessons.length > 0 || state.events.length > 0 || state.guides.length > 0;
+      const safetyArchive = hasCurrentData
+        ? buildArchiveFromState(
+            state,
+            state.currentSemester.name,
+            state.currentSemester.academicYear,
+            state.currentSemester.note || 'Tự động lưu trước khi khôi phục kỳ khác'
+          )
+        : null;
+
+      updateState((prev) => ({
+        ...prev,
+        currentSemester: {
+          id: archive.id,
+          name: archive.name,
+          academicYear: archive.academicYear,
+          startDate: archive.startDate || todayISO(),
+          note: archive.note,
+        },
+        archivedSemesters: [
+          ...(safetyArchive ? [safetyArchive] : []),
+          ...prev.archivedSemesters.filter((a) => a.id !== archive.id),
+        ],
+        lessons: structuredClone(archive.snapshot.lessons),
+        events: structuredClone(archive.snapshot.events),
+        sessions: structuredClone(archive.snapshot.sessions),
+        goals: structuredClone(archive.snapshot.goals),
+        pinnedResources: structuredClone(archive.snapshot.pinnedResources),
+        guides: structuredClone(archive.snapshot.guides),
+      }));
+
+      setViewingArchiveId(null);
+      setGroupFilter(null);
+      setActiveTab('dashboard');
+      setSemesterOpen(false);
+      showToast(`Đã khôi phục "${archive.name}" làm học kỳ hiện tại!`);
+    },
+    [state, updateState, showToast]
+  );
+
+  const handleDeleteArchive = useCallback(
+    (id: string) => {
+      if (viewingArchiveId === id) setViewingArchiveId(null);
+      updateState((prev) => ({
+        ...prev,
+        archivedSemesters: prev.archivedSemesters.filter((a) => a.id !== id),
+      }));
+      showToast('Đã xóa gói học kỳ khỏi Kho lưu trữ');
+    },
+    [viewingArchiveId, updateState, showToast]
+  );
+
+  const handleImportArchive = useCallback(
+    (pkg: ArchivedSemester) => {
+      updateState((prev) => ({
+        ...prev,
+        archivedSemesters: [pkg, ...prev.archivedSemesters],
+      }));
+    },
+    [updateState]
   );
 
   const navItems: Array<{ id: TabKey; label: string; icon: typeof LayoutDashboard }> = [
@@ -298,25 +509,35 @@ export default function App() {
 
       {/* Floating Liquid Glass Top Header */}
       <header className="sticky top-3 z-30 mx-auto max-w-[1440px] px-4 sm:px-6">
-        <div className="glass-pill glass-refract flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
-          {/* Brand */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('dashboard')}
-            className="flex items-center gap-2.5 text-left"
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-700 to-sky-600 text-white shadow-sm">
+        <div className="glass-pill glass-refract flex items-center justify-between gap-2.5 px-4 py-2.5 sm:px-5">
+          {/* Brand + Active Semester Trigger */}
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setActiveTab('dashboard')}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-700 to-sky-600 text-white shadow-sm"
+              aria-label="Về trang tổng quan"
+            >
               <BookOpen size={20} />
-            </span>
+            </button>
             <div className="hidden sm:block">
-              <div className="text-sm font-extrabold tracking-tight text-[var(--text-primary)]">
+              <button
+                type="button"
+                onClick={() => setActiveTab('dashboard')}
+                className="block text-left text-sm font-extrabold tracking-tight text-[var(--text-primary)]"
+              >
                 Sổ học tập
-              </div>
-              <div className="text-xs font-medium text-[var(--text-muted)]">
-                Năm 3 · HKI 2026
-              </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSemesterOpen(true)}
+                className="block max-w-[180px] truncate text-left text-xs font-medium text-[var(--text-muted)] hover:text-blue-700 dark:hover:text-sky-300"
+                title="Quản lý & Đóng gói học kỳ"
+              >
+                {displayedSemesterLabel}
+              </button>
             </div>
-          </button>
+          </div>
 
           {/* Desktop Center Navigation Pills */}
           <nav
@@ -334,7 +555,7 @@ export default function App() {
                     setActiveTab(item.id);
                     if (item.id !== 'calendar') setCalendarOpenAdd(false);
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
                     active
                       ? 'seg-active'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -348,18 +569,32 @@ export default function App() {
           </nav>
 
           {/* Right Quick Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="btn-liquid-glass hidden !px-3 !py-1.5 !text-xs md:inline-flex"
+              className="btn-liquid-glass hidden !px-2.5 !py-1.5 !text-xs xl:inline-flex"
               title="Tìm kiếm nhanh (Ctrl+K)"
             >
               <Command size={13} />
-              <span className="text-[var(--text-secondary)]">Tìm nhanh</span>
               <kbd className="rounded bg-black/6 px-1.5 py-0.5 text-xs font-bold text-[var(--text-secondary)] dark:bg-white/10">
                 ⌘K
               </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSemesterOpen(true)}
+              className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
+              title="Đóng gói học kỳ hiện tại & bắt đầu kỳ mới"
+            >
+              <Archive size={14} />
+              <span className="hidden md:inline">Học kỳ</span>
+              {state.archivedSemesters.length > 0 && (
+                <span className="rounded-full bg-blue-500/16 px-1.5 py-0.5 text-xs font-extrabold text-blue-900 dark:text-sky-200">
+                  {state.archivedSemesters.length}
+                </span>
+              )}
             </button>
 
             <button
@@ -374,7 +609,7 @@ export default function App() {
                 }`}
               />
               <Cloud size={14} />
-              <span className="hidden sm:inline">Đồng bộ Sheet</span>
+              <span className="hidden xl:inline">Đồng bộ</span>
             </button>
 
             <button
@@ -399,7 +634,8 @@ export default function App() {
             <button
               type="button"
               onClick={() => handleNewLesson()}
-              className="btn-liquid-primary !px-3.5 !py-2 !text-xs"
+              disabled={isArchivePreview}
+              className="btn-liquid-primary !px-3.5 !py-2 !text-xs disabled:opacity-50"
             >
               <Plus size={15} />
               <span className="hidden sm:inline">Thêm bài</span>
@@ -431,12 +667,53 @@ export default function App() {
 
       {/* Main Content Workspace */}
       <main className="relative z-10 mx-auto max-w-[1440px] px-4 pt-6 sm:px-6">
+        {/* Read-Only Archive Time-Machine Banner */}
+        {viewingArchive && (
+          <div className="glass-surface mb-6 flex flex-wrap items-center justify-between gap-3 border-amber-500/40 px-5 py-3.5">
+            <div className="flex items-center gap-2.5 text-sm">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/18 text-amber-900 dark:text-amber-200">
+                <Eye size={16} />
+              </span>
+              <div>
+                <span className="font-bold text-[var(--text-primary)]">
+                  Đang xem lại gói học kỳ đã lưu: {viewingArchive.name} ({viewingArchive.academicYear})
+                </span>
+                <span className="ml-2 text-xs text-[var(--text-muted)]">
+                  Chế độ chỉ đọc — dữ liệu kỳ hiện tại được bảo toàn.
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSemesterOpen(true)}
+                className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
+              >
+                Mở Kho học kỳ
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setViewingArchiveId(null);
+                  setGroupFilter(null);
+                }}
+                className="btn-liquid-primary !px-3.5 !py-1.5 !text-xs"
+              >
+                <ArrowLeft size={14} />
+                Quay về kỳ hiện tại ({state.currentSemester.name})
+              </button>
+            </div>
+          </div>
+        )}
+
         {activeTab === 'dashboard' && (
           <DashboardView
-            lessons={state.lessons}
-            events={state.events}
-            sessions={state.sessions}
-            goals={state.goals}
+            semesterLabel={displayedSemesterLabel}
+            isArchivePreview={isArchivePreview}
+            lessons={displayedLessons}
+            events={displayedEvents}
+            sessions={displayedSessions}
+            goals={displayedGoals}
             onUpdateGoals={handleUpdateGoals}
             onOpenLesson={setEditingLesson}
             onReviewDone={handleReviewDone}
@@ -450,12 +727,14 @@ export default function App() {
               setCalendarOpenAdd(true);
               setActiveTab('calendar');
             }}
+            onOpenSemesterModal={() => setSemesterOpen(true)}
+            onNewLessonClick={() => handleNewLesson()}
           />
         )}
 
         {activeTab === 'lessons' && (
           <LessonsView
-            lessons={state.lessons}
+            lessons={displayedLessons}
             groupFilter={groupFilter}
             onClearGroupFilter={() => setGroupFilter(null)}
             onOpenLesson={setEditingLesson}
@@ -468,8 +747,8 @@ export default function App() {
 
         {activeTab === 'calendar' && (
           <CalendarView
-            lessons={state.lessons}
-            events={state.events}
+            lessons={displayedLessons}
+            events={displayedEvents}
             subjects={subjects}
             openAddEventInitially={calendarOpenAdd}
             onAddEvent={handleAddEvent}
@@ -481,8 +760,8 @@ export default function App() {
 
         {activeTab === 'guides' && (
           <GuidesAndGradesView
-            pinnedResources={state.pinnedResources}
-            guides={state.guides}
+            pinnedResources={displayedPinned}
+            guides={displayedGuides}
             onAddPinned={handleAddPinned}
             onDeletePinned={handleDeletePinned}
             onUpdateGuide={handleUpdateGuide}
@@ -493,7 +772,7 @@ export default function App() {
         {/* Footer */}
         <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--glass-border-subtle)] pt-5 text-xs text-[var(--text-secondary)]">
           <span>
-            Sổ học tập · Năm 3 — Lưu trữ cục bộ & sẵn sàng đồng bộ Google Sheet
+            Sổ học tập · {displayedSemesterLabel} — Lưu trữ cục bộ & sẵn sàng đồng bộ Google Sheet
           </span>
           <a
             href={state.sync.sheetUrl}
@@ -509,7 +788,7 @@ export default function App() {
 
       {/* Floating Liquid Glass Pomodoro Dock */}
       <PomodoroDock
-        lessons={state.lessons}
+        lessons={displayedLessons}
         activeLessonId={pomoLessonId}
         expanded={pomoExpanded}
         onExpandedChange={setPomoExpanded}
@@ -522,12 +801,28 @@ export default function App() {
         <LessonModal
           key={editingLesson.id}
           lesson={editingLesson}
-          existing={state.lessons.some((x) => x.id === editingLesson.id)}
+          existing={displayedLessons.some((x) => x.id === editingLesson.id)}
           subjects={subjects}
           onSave={handleSaveLesson}
           onDelete={handleDeleteLesson}
           onStartPomodoro={handleStartPomodoro}
           onClose={() => setEditingLesson(null)}
+        />
+      )}
+
+      {/* Semester Packaging & Archive Manager Modal */}
+      {semesterOpen && (
+        <SemesterModal
+          state={state}
+          viewingArchiveId={viewingArchiveId}
+          onUpdateCurrentMeta={handleUpdateCurrentMeta}
+          onSnapshotOnly={handleSnapshotOnly}
+          onArchiveAndStartNew={handleArchiveAndStartNew}
+          onViewArchive={handleViewArchive}
+          onRestoreArchive={handleRestoreArchive}
+          onDeleteArchive={handleDeleteArchive}
+          onImportArchive={handleImportArchive}
+          onClose={() => setSemesterOpen(false)}
         />
       )}
 
@@ -553,6 +848,7 @@ export default function App() {
           }}
           onResetDefault={() => {
             const fresh = clearAppState();
+            setViewingArchiveId(null);
             setState(fresh);
           }}
           onClose={() => setSyncOpen(false)}
@@ -562,7 +858,7 @@ export default function App() {
       {/* Command Palette (Ctrl+K) */}
       {cmdOpen && (
         <CommandPalette
-          lessons={state.lessons}
+          lessons={displayedLessons}
           theme={state.theme}
           onSelectLesson={setEditingLesson}
           onNavigate={(tab) => setActiveTab(tab)}
@@ -573,6 +869,7 @@ export default function App() {
               theme: prev.theme === 'light' ? 'dark' : 'light',
             }))
           }
+          onOpenSemester={() => setSemesterOpen(true)}
           onOpenSync={() => setSyncOpen(true)}
           onOpenPomodoro={() => setPomoExpanded(true)}
           onClose={() => setCmdOpen(false)}

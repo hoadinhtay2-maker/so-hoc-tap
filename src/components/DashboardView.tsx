@@ -47,6 +47,8 @@ import {
 import { SubjectIcon } from './SubjectIcon';
 
 interface DashboardViewProps {
+  semesterLabel: string;
+  isArchivePreview?: boolean;
   lessons: Lesson[];
   events: StudyEvent[];
   sessions: StudySessionLog[];
@@ -58,6 +60,8 @@ interface DashboardViewProps {
   onJumpToSubject: (groupName: string) => void;
   onJumpToTab: (tab: 'lessons' | 'calendar' | 'guides') => void;
   onAddEventClick: () => void;
+  onOpenSemesterModal: () => void;
+  onNewLessonClick: () => void;
 }
 
 function RadialGoalRing({
@@ -128,6 +132,8 @@ function RadialGoalRing({
 }
 
 export function DashboardView({
+  semesterLabel,
+  isArchivePreview = false,
   lessons,
   events,
   sessions,
@@ -139,6 +145,8 @@ export function DashboardView({
   onJumpToSubject,
   onJumpToTab,
   onAddEventClick,
+  onOpenSemesterModal,
+  onNewLessonClick,
 }: DashboardViewProps) {
   const [chartMode, setChartMode] = useState<'semester' | 'weekly'>('semester');
   const [editingGoals, setEditingGoals] = useState(false);
@@ -295,27 +303,48 @@ export function DashboardView({
       <section className="glass-surface glass-refract overflow-hidden p-6 md:p-7">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-sky-600/25 bg-sky-500/12 px-3 py-1 text-xs font-bold tracking-wide text-sky-900 uppercase dark:border-sky-400/30 dark:text-sky-200">
-              <Sparkles size={13} />
-              Học kỳ I · Năm 3 Y Khoa
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-2 rounded-full border border-sky-600/25 bg-sky-500/12 px-3 py-1 text-xs font-bold tracking-wide text-sky-900 uppercase dark:border-sky-400/30 dark:text-sky-200">
+                <Sparkles size={13} />
+                {semesterLabel}
+              </div>
+              {!isArchivePreview && (
+                <button
+                  type="button"
+                  onClick={onOpenSemesterModal}
+                  className="btn-liquid-glass !px-3 !py-1 !text-xs"
+                >
+                  Đóng gói học kỳ
+                </button>
+              )}
             </div>
             <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-3xl">
               Mỗi bài học, một bước tiến vững chắc.
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-              Bạn đã hoàn thành{' '}
-              <strong className="font-bold text-[var(--text-primary)]">
-                {stats.completed}/{stats.total} bài học ({stats.completionPct}%)
-              </strong>
-              . Hiện có{' '}
-              <strong className="font-bold text-amber-800 dark:text-amber-300">
-                {stats.srsQueue.length} bài cần ôn tập / ưu tiên
-              </strong>{' '}
-              và{' '}
-              <strong className="font-bold text-blue-800 dark:text-sky-300">
-                {upcomingEvents.length} lịch sắp tới
-              </strong>
-              .
+              {stats.total === 0 ? (
+                <>
+                  Chào mừng bạn đến với học kỳ mới! Hãy bấm{' '}
+                  <strong className="font-bold text-[var(--text-primary)]">+ Thêm bài</strong> để
+                  bắt đầu xây dựng kho bài giảng và lịch ôn tập SRS cho kỳ này.
+                </>
+              ) : (
+                <>
+                  Bạn đã hoàn thành{' '}
+                  <strong className="font-bold text-[var(--text-primary)]">
+                    {stats.completed}/{stats.total} bài học ({stats.completionPct}%)
+                  </strong>
+                  . Hiện có{' '}
+                  <strong className="font-bold text-amber-800 dark:text-amber-300">
+                    {stats.srsQueue.length} bài cần ôn tập / ưu tiên
+                  </strong>{' '}
+                  và{' '}
+                  <strong className="font-bold text-blue-800 dark:text-sky-300">
+                    {upcomingEvents.length} lịch sắp tới
+                  </strong>
+                  .
+                </>
+              )}
             </p>
           </div>
 
@@ -365,6 +394,22 @@ export function DashboardView({
                   </button>
                 </div>
               </>
+            ) : stats.total === 0 ? (
+              <div className="space-y-2.5">
+                <div className="text-sm font-semibold text-[var(--text-secondary)]">
+                  Chưa có bài học nào trong học kỳ này.
+                </div>
+                {!isArchivePreview && (
+                  <button
+                    type="button"
+                    className="btn-liquid-primary w-full !py-2 !text-xs"
+                    onClick={onNewLessonClick}
+                  >
+                    <Plus size={14} />
+                    Thêm bài học đầu tiên
+                  </button>
+                )}
+              </div>
             ) : (
               <div className="text-sm font-semibold text-emerald-800 dark:text-emerald-300">
                 Tuyệt vời! Bạn đã hoàn thành toàn bộ bài học trong học kỳ!

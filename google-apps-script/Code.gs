@@ -142,6 +142,8 @@ function writeExtraState(ss, payload) {
   const sheet = getOrCreateSheet(ss, STATE_SHEET_NAME);
   const compact = {
     updatedAt: payload.updatedAt || new Date().toISOString(),
+    currentSemester: payload.currentSemester || null,
+    archivedSemesters: payload.archivedSemesters || [],
     events: payload.events || [],
     sessions: payload.sessions || [],
     goals: payload.goals || null,
@@ -159,6 +161,8 @@ function doGet() {
     const extra = readExtraState(ss);
     return jsonOut({
       ok: true,
+      currentSemester: extra.currentSemester || null,
+      archivedSemesters: extra.archivedSemesters || [],
       lessons: lessons || [],
       events: extra.events || [],
       sessions: extra.sessions || [],

@@ -1,12 +1,21 @@
 import seedData from '@/data/seed.json';
 import type {
   AppState,
+  ArchivedSemester,
   Lesson,
   PinnedResource,
+  SemesterMeta,
   StudyEvent,
   SubjectGuide,
 } from './types';
-import { addDaysISO, normalizeLesson, todayISO } from './study-utils';
+import {
+  addDaysISO,
+  calculateGradeInfo,
+  computeGroupProgress,
+  computeStudyStreak,
+  normalizeLesson,
+  todayISO,
+} from './study-utils';
 
 const STORAGE_KEY = 'so_hoc_tap_v2_state';
 const DEFAULT_SHEET_URL =
@@ -144,11 +153,99 @@ function buildStarterEvents(): StudyEvent[] {
   ];
 }
 
+export function createDefaultSemesterMeta(): SemesterMeta {
+  return {
+    id: 'sem-y3-hk1-2026',
+    name: 'Năm 3 · Học kỳ I',
+    academicYear: '2026',
+    startDate: '2026-09-01',
+    note: 'Nhập từ bảng tính NĂM 3 - HKI',
+  };
+}
+
+export function suggestNextSemester(current: SemesterMeta): { name: string; academicYear: string } {
+  const name = current.name || '';
+  const yearNum = Number.parseInt(current.academicYear, 10) || new Date().getFullYear();
+
+  if (/Học kỳ I\b|HK\s*I\b|HK\s*1\b/i.test(name) && !/Học kỳ II|HK\s*II|HK\s*2/i.test(name)) {
+    return {
+      name: name
+        .replace(/Học kỳ I\b/i, 'Học kỳ II')
+        .replace(/HK\s*I\b/i, 'HKII')
+        .replace(/HK\s*1\b/i, 'HK2'),
+      academicYear: String(yearNum),
+    };
+  }
+
+  const yearMatch = name.match(/Năm\s*(\d+)/i);
+  if (yearMatch && /Học kỳ II|HK\s*II|HK\s*2/i.test(name)) {
+    const nextStudyYear = Number(yearMatch[1]) + 1;
+    return {
+      name: `Năm ${nextStudyYear} · Học kỳ I`,
+      academicYear: String(yearNum + 1),
+    };
+  }
+
+  return {
+    name: `Học kỳ mới (${yearNum + 1})`,
+    academicYear: String(yearNum + 1),
+  };
+}
+
+export function buildArchiveFromState(
+  state: AppState,
+  overrideName?: string,
+  overrideYear?: string,
+  note?: string
+): ArchivedSemester {
+  const totalLessons = state.lessons.length;
+  const completedLessons = state.lessons.filter((l) => l.status === 'Finish').length;
+  const completionPercent = totalLessons ? Math.round((completedLessons / totalLessons) * 100) : 0;
+  const totalStudyMinutes =
+    state.sessions.reduce((s, x) => s + x.minutes, 0) +
+    state.lessons.reduce((s, l) => s + (l.studyMinutes || 0), 0);
+  const subjectCount = computeGroupProgress(state.lessons).length;
+  const streak = computeStudyStreak(state.sessions, state.lessons, todayISO());
+
+  const gpas = state.guides
+    .map((g) => calculateGradeInfo(g.weights, g.scores, g.targetGrade))
+    .filter((info) => info.finalScore !== null || info.partialAvg !== null)
+    .map((info) => info.gpa4);
+  const estimatedGpa4 = gpas.length
+    ? Number((gpas.reduce((a, b) => a + b, 0) / gpas.length).toFixed(2))
+    : null;
+
+  return {
+    id: crypto.randomUUID(),
+    name: (overrideName || state.currentSemester.name).trim() || 'Học kỳ đã lưu',
+    academicYear: (overrideYear || state.currentSemester.academicYear).trim() || String(new Date().getFullYear()),
+    startDate: state.currentSemester.startDate || todayISO(),
+    archivedAt: new Date().toISOString(),
+    note: note?.trim() || state.currentSemester.note || '',
+    summary: {
+      totalLessons,
+      completedLessons,
+      completionPercent,
+      totalStudyMinutes,
+      subjectCount,
+      estimatedGpa4,
+      bestStreak: streak.best,
+    },
+    snapshot: {
+      lessons: structuredClone(state.lessons),
+      events: structuredClone(state.events),
+      sessions: structuredClone(state.sessions),
+      goals: structuredClone(state.goals),
+      pinnedResources: structuredClone(state.pinnedResources),
+      guides: structuredClone(state.guides),
+    },
+  };
+}
+
 export function createDefaultState(): AppState {
   const raw = seedData as RawSeed;
   const lessons = raw.records.map((rec, idx) => {
     const normalized = normalizeLesson(rec);
-    // Give high priority hint to core medical unfinished lessons with links or early overdue dates
     if (
       normalized.status !== 'Finish' &&
       (normalized.subject.includes('Dược') ||
@@ -162,7 +259,9 @@ export function createDefaultState(): AppState {
   });
 
   return {
-    version: 2,
+    version: 3,
+    currentSemester: createDefaultSemesterMeta(),
+    archivedSemesters: [],
     lessons,
     events: buildStarterEvents(),
     sessions: [],
@@ -192,7 +291,13 @@ export function loadAppState(): AppState {
     const fallback = createDefaultState();
 
     return {
-      version: 2,
+      version: 3,
+      currentSemester: parsed.currentSemester
+        ? { ...fallback.currentSemester, ...parsed.currentSemester }
+        : fallback.currentSemester,
+      archivedSemesters: Array.isArray(parsed.archivedSemesters)
+        ? parsed.archivedSemesters
+        : [],
       lessons: Array.isArray(parsed.lessons)
         ? parsed.lessons.map((l) => normalizeLesson(l))
         : fallback.lessons,
@@ -202,9 +307,7 @@ export function loadAppState(): AppState {
       pinnedResources: Array.isArray(parsed.pinnedResources)
         ? parsed.pinnedResources
         : fallback.pinnedResources,
-      guides: Array.isArray(parsed.guides) && parsed.guides.length > 0
-        ? parsed.guides
-        : fallback.guides,
+      guides: Array.isArray(parsed.guides) ? parsed.guides : fallback.guides,
       sync: { ...fallback.sync, ...(parsed.sync || {}) },
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
     };
