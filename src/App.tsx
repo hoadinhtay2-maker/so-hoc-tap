@@ -295,6 +295,15 @@ export default function App() {
     [guardWritable, updateState, showToast]
   );
 
+  const handleReplaceEvents = useCallback(
+    (events: StudyEvent[]) => {
+      if (!guardWritable()) return;
+      updateState((prev) => ({ ...prev, events }));
+      showToast('Đã đồng bộ lịch với Google Calendar');
+    },
+    [guardWritable, updateState, showToast]
+  );
+
   const handleAddPinned = useCallback(
     (item: PinnedResource) => {
       if (!guardWritable()) return;
@@ -750,9 +759,12 @@ export default function App() {
             lessons={displayedLessons}
             events={displayedEvents}
             subjects={subjects}
+            appsScriptUrl={state.sync.appsScriptUrl}
             openAddEventInitially={calendarOpenAdd}
             onAddEvent={handleAddEvent}
             onDeleteEvent={handleDeleteEvent}
+            onReplaceEvents={handleReplaceEvents}
+            onOpenSyncModal={() => setSyncOpen(true)}
             onOpenLesson={setEditingLesson}
             onReviewDone={handleReviewDone}
           />

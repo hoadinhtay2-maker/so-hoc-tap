@@ -25,8 +25,15 @@ export interface StudyEvent {
   subject: string;
   date: string; // YYYY-MM-DD
   time?: string; // HH:mm
-  kind: 'exam' | 'practical' | 'deadline' | 'review';
+  endTime?: string; // HH:mm
+  period?: string; // e.g. "Tiết 3 - 4"
+  location?: string; // e.g. "11.RD"
+  instructor?: string;
+  courseCode?: string;
+  kind: 'class' | 'exam' | 'practical' | 'deadline' | 'review';
   note?: string;
+  gcalEventId?: string;
+  gcalLink?: string;
 }
 
 export interface StudySessionLog {
@@ -110,6 +117,7 @@ export interface SyncConfig {
 
 export interface AppState {
   version: number;
+  appliedSyncBatches?: string[];
   currentSemester: SemesterMeta;
   archivedSemesters: ArchivedSemester[];
   lessons: Lesson[];

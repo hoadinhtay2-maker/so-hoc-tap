@@ -20,6 +20,162 @@ import {
 const STORAGE_KEY = 'so_hoc_tap_v2_state';
 const DEFAULT_SHEET_URL =
   'https://docs.google.com/spreadsheets/d/19J_wzBCQsJP8ysZ--MSTrVVUyoF3GisYKryySNd4Jao/edit?gid=243963341';
+export const SYNCED_TIMETABLE_BATCH_ID = 'gcal-2026-w52';
+
+export function buildSyncedTimetableEvents(): StudyEvent[] {
+  return [
+    {
+      id: 'gcal-2026-w52-1',
+      title: 'Khoa học môi trường và Sức khỏe môi trường',
+      subject: 'Khoa học môi trường',
+      date: '2026-12-21',
+      time: '09:30',
+      endTime: '11:10',
+      period: 'Tiết 3 - 4 (Sáng)',
+      location: '11.RD',
+      courseCode: '245301I2 - YT032312',
+      kind: 'class',
+      note: 'Lịch học lý thuyết · Phòng 11.RD',
+      gcalEventId: '53digagjg5i70d7jk1jepesvnc',
+      gcalLink:
+        'https://www.google.com/calendar/event?eid=NTNkaWdhZ2pnNWk3MGQ3amsxamVwZXN2bmMgdGlubGllbnF1YW50dkBt',
+    },
+    {
+      id: 'gcal-2026-w52-2',
+      title: 'Khoa học hành vi và GDSK',
+      subject: 'Khoa học hành vi & GDSK',
+      date: '2026-12-23',
+      time: '07:30',
+      endTime: '09:10',
+      period: 'Tiết 1 - 2 (Sáng)',
+      location: '11.RD',
+      instructor: 'Nguyễn Ngọc Huyền, Phạm Trung Tín',
+      courseCode: '245301I2 - YT043015',
+      kind: 'class',
+      note: 'Lịch học lý thuyết · Phòng 11.RD',
+      gcalEventId: '580g6o03svn230s2ou3nf5msqs',
+      gcalLink:
+        'https://www.google.com/calendar/event?eid=NTgwZzZvMDNzdm4yMzBzMm91M25mNW1zcXMgdGlubGllbnF1YW50dkBt',
+    },
+    {
+      id: 'gcal-2026-w52-3',
+      title: 'Huyết học cơ sở',
+      subject: 'Huyết học cơ sở',
+      date: '2026-12-23',
+      time: '09:30',
+      endTime: '11:10',
+      period: 'Tiết 3 - 4 (Sáng)',
+      location: '10.KT',
+      instructor: 'Võ Hoài Nhân',
+      courseCode: '245301G2 - YY104707',
+      kind: 'class',
+      note: 'Lịch học lý thuyết · Phòng 10.KT',
+      gcalEventId: 'q155klsiam5hi05gaq79rkhu3c',
+      gcalLink:
+        'https://www.google.com/calendar/event?eid=cTE1NWtsc2lhbTVoaTA1Z2FxNzlya2h1M2MgdGlubGllbnF1YW50dkBt',
+    },
+    {
+      id: 'gcal-2026-w52-4',
+      title: 'Tin học ứng dụng',
+      subject: 'Tin học ứng dụng',
+      date: '2026-12-24',
+      time: '07:30',
+      endTime: '09:10',
+      period: 'Tiết 1 - 2 (Sáng)',
+      location: '04.YT',
+      instructor: 'Dương Quốc Thanh, Nguyễn Ngọc Huyền, Nguyễn Tấn Đạt',
+      courseCode: '245301I2 - CB040614',
+      kind: 'class',
+      note: 'Lịch học lý thuyết · Phòng 04.YT',
+      gcalEventId: 'mqcph2hb5sti9epbl0fh6prqeg',
+      gcalLink:
+        'https://www.google.com/calendar/event?eid=bXFjcGgyaGI1c3RpOWVwYmwwZmg2cHJxZWcgdGlubGllbnF1YW50dkBt',
+    },
+    {
+      id: 'gcal-2026-w52-5',
+      title: 'Khoa học hành vi và GDSK',
+      subject: 'Khoa học hành vi & GDSK',
+      date: '2026-12-24',
+      time: '09:30',
+      endTime: '11:10',
+      period: 'Tiết 3 - 4 (Sáng)',
+      location: '04.YT',
+      instructor: 'Nguyễn Ngọc Huyền, Phạm Trung Tín',
+      courseCode: '245301I2 - YT043015',
+      kind: 'class',
+      note: 'Lịch học lý thuyết · Phòng 04.YT',
+      gcalEventId: 'uvelh2iqkq8hnm629tc56fh3mc',
+      gcalLink:
+        'https://www.google.com/calendar/event?eid=dXZlbGgyaXFrcThobm02Mjl0YzU2ZmgzbWMgdGlubGllbnF1YW50dkBt',
+    },
+    {
+      id: 'gcal-2026-w52-6',
+      title: 'Lịch sử Đảng Cộng sản Việt Nam',
+      subject: 'Lịch sử Đảng CSVN',
+      date: '2026-12-24',
+      time: '13:30',
+      endTime: '17:10',
+      period: 'Tiết 5 - 8 (Chiều)',
+      location: '05.YT',
+      courseCode: '245301H1 - CB031302',
+      kind: 'class',
+      note: 'Lịch học lý thuyết · Phòng 05.YT',
+      gcalEventId: '8kcqrbm2caslme07k7vpcjbuqo',
+      gcalLink:
+        'https://www.google.com/calendar/event?eid=OGtjcXJibTJjYXNsbWUwN2s3dnBjamJ1cW8gdGlubGllbnF1YW50dkBt',
+    },
+    {
+      id: 'gcal-2026-w52-7',
+      title: 'Khoa học môi trường và Sức khỏe môi trường',
+      subject: 'Khoa học môi trường',
+      date: '2026-12-25',
+      time: '07:30',
+      endTime: '09:10',
+      period: 'Tiết 1 - 2 (Sáng)',
+      location: '13.RD',
+      courseCode: '245301I2 - YT032312',
+      kind: 'class',
+      note: 'Lịch học lý thuyết · Phòng 13.RD',
+      gcalEventId: '2qgf1d8vjsik7hfgkpp8unhpng',
+      gcalLink:
+        'https://www.google.com/calendar/event?eid=MnFnZjFkOHZqc2lrN2hmZ2twcDh1bmhwbmcgdGlubGllbnF1YW50dkBt',
+    },
+    {
+      id: 'gcal-2026-w52-8',
+      title: 'LT. Phụ sản II — Sinh khó',
+      subject: 'Phụ sản II',
+      date: '2026-12-25',
+      time: '13:30',
+      endTime: '15:10',
+      period: 'Tiết 5 - 6 (Chiều)',
+      location: '09.KT',
+      instructor: 'Võ Châu Quỳnh Anh',
+      courseCode: '245301I2 - YY160306',
+      kind: 'class',
+      note: 'Bài: Sinh khó',
+      gcalEventId: 'ihup98l10kvnmc4bn8uu1l6ivc',
+      gcalLink:
+        'https://www.google.com/calendar/event?eid=aWh1cDk4bDEwa3ZubWM0Ym44dXUxbDZpdmMgdGlubGllbnF1YW50dkBt',
+    },
+    {
+      id: 'gcal-2026-w52-9',
+      title: 'LT. Phụ sản I — Khung chậu & Sự thụ tinh',
+      subject: 'Phụ sản I',
+      date: '2026-12-25',
+      time: '15:30',
+      endTime: '17:10',
+      period: 'Tiết 7 - 8 (Chiều)',
+      location: '09.KT',
+      instructor: 'Võ Châu Quỳnh Anh',
+      courseCode: '245301I2 - YY160106',
+      kind: 'class',
+      note: 'Bài: Giới thiệu các học phần Phụ sản. Khung chậu nữ về phương diện sản khoa. Sự thụ tinh, làm tổ và phát triển của trứng.',
+      gcalEventId: '7as8bdpgmib2857vovfl380qpg',
+      gcalLink:
+        'https://www.google.com/calendar/event?eid=N2FzOGJkcGdtaWIyODU3dm92ZmwzODBxcGcgdGlubGllbnF1YW50dkBt',
+    },
+  ];
+}
 
 interface RawSeed {
   records: Array<Partial<Lesson> & { id: string; title: string; subject: string }>;
@@ -259,11 +415,12 @@ export function createDefaultState(): AppState {
   });
 
   return {
-    version: 3,
+    version: 4,
+    appliedSyncBatches: [SYNCED_TIMETABLE_BATCH_ID],
     currentSemester: createDefaultSemesterMeta(),
     archivedSemesters: [],
     lessons,
-    events: buildStarterEvents(),
+    events: [...buildSyncedTimetableEvents(), ...buildStarterEvents()],
     sessions: [],
     goals: {
       weeklyLessonsTarget: 4,
@@ -290,8 +447,18 @@ export function loadAppState(): AppState {
     const parsed = JSON.parse(raw) as Partial<AppState>;
     const fallback = createDefaultState();
 
+    const applied = Array.isArray(parsed.appliedSyncBatches) ? [...parsed.appliedSyncBatches] : [];
+    let mergedEvents = Array.isArray(parsed.events) ? [...parsed.events] : fallback.events;
+    if (!applied.includes(SYNCED_TIMETABLE_BATCH_ID)) {
+      const existingIds = new Set(mergedEvents.map((e) => e.id));
+      const newSynced = buildSyncedTimetableEvents().filter((e) => !existingIds.has(e.id));
+      mergedEvents = [...newSynced, ...mergedEvents];
+      applied.push(SYNCED_TIMETABLE_BATCH_ID);
+    }
+
     return {
-      version: 3,
+      version: 4,
+      appliedSyncBatches: applied,
       currentSemester: parsed.currentSemester
         ? { ...fallback.currentSemester, ...parsed.currentSemester }
         : fallback.currentSemester,
@@ -301,7 +468,7 @@ export function loadAppState(): AppState {
       lessons: Array.isArray(parsed.lessons)
         ? parsed.lessons.map((l) => normalizeLesson(l))
         : fallback.lessons,
-      events: Array.isArray(parsed.events) ? parsed.events : fallback.events,
+      events: mergedEvents,
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
       goals: { ...fallback.goals, ...(parsed.goals || {}) },
       pinnedResources: Array.isArray(parsed.pinnedResources)

@@ -1,46 +1,97 @@
 import { useMemo, useState } from 'react';
 import {
+  ArrowUpRight,
   BrainCircuit,
   Calendar as CalendarIcon,
+  CalendarDays,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock3,
+  Download,
+  ExternalLink,
+  MapPin,
   Plus,
+  RefreshCw,
+  TableProperties,
   Trash2,
+  UserRound,
   X,
 } from 'lucide-react';
 import type { Lesson, StudyEvent } from '@/lib/types';
 import {
+  addDaysISO,
   diffDaysISO,
   formatDateVN,
+  formatShortDateVN,
   getEffectiveReviewDate,
   todayISO,
 } from '@/lib/study-utils';
+import {
+  buildGoogleCalendarAddUrl,
+  exportEventsAsICS,
+  syncCalendarViaAppsScript,
+} from '@/lib/gcal';
 
 interface CalendarViewProps {
   lessons: Lesson[];
   events: StudyEvent[];
   subjects: string[];
+  appsScriptUrl: string;
   openAddEventInitially?: boolean;
   onAddEvent: (ev: StudyEvent) => void;
   onDeleteEvent: (id: string) => void;
+  onReplaceEvents: (events: StudyEvent[]) => void;
+  onOpenSyncModal: () => void;
   onOpenLesson: (lesson: Lesson) => void;
   onReviewDone: (lesson: Lesson) => void;
 }
 
-const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const WEEKDAYS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
+const WEEKDAYS_SHORT = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+function getMondayOfISO(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const mondayOffset = (dt.getUTCDay() + 6) % 7;
+  dt.setUTCDate(dt.getUTCDate() - mondayOffset);
+  return dt.toISOString().slice(0, 10);
+}
+
+function pickInitialWeekMonday(events: StudyEvent[], today: string): string {
+  const upcomingClass = [...events]
+    .filter((e) => e.kind === 'class' && e.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
+  if (upcomingClass) {
+    return getMondayOfISO(upcomingClass.date);
+  }
+  return getMondayOfISO(today);
+}
+
+function getSessionSlot(time?: string): 'morning' | 'afternoon' | 'evening' {
+  if (!time) return 'morning';
+  const hour = Number(time.split(':')[0]);
+  if (Number.isNaN(hour) || hour < 12) return 'morning';
+  if (hour < 18) return 'afternoon';
+  return 'evening';
+}
 
 export function CalendarView({
   lessons,
   events,
   subjects,
+  appsScriptUrl,
   openAddEventInitially = false,
   onAddEvent,
   onDeleteEvent,
+  onReplaceEvents,
+  onOpenSyncModal,
   onOpenLesson,
   onReviewDone,
 }: CalendarViewProps) {
   const today = todayISO();
+  const [viewMode, setViewMode] = useState<'week' | 'month'>('week');
+  const [weekMonday, setWeekMonday] = useState(() => pickInitialWeekMonday(events, today));
   const [cursor, setCursor] = useState(() => {
     const [y, m] = today.split('-').map(Number);
     return { year: y, month: m - 1 };
@@ -48,13 +99,43 @@ export function CalendarView({
   const [selectedDate, setSelectedDate] = useState(today);
   const [showAddForm, setShowAddForm] = useState(openAddEventInitially);
 
+  // Google Calendar Apps Script Sync state
+  const [syncingGcal, setSyncingGcal] = useState(false);
+  const [syncMsg, setSyncMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Add event draft
   const [draftTitle, setDraftTitle] = useState('');
   const [draftSubject, setDraftSubject] = useState(subjects[0] || 'Dược lý');
   const [draftDate, setDraftDate] = useState(today);
-  const [draftTime, setDraftTime] = useState('08:00');
-  const [draftKind, setDraftKind] = useState<StudyEvent['kind']>('exam');
+  const [draftTime, setDraftTime] = useState('07:30');
+  const [draftEndTime, setDraftEndTime] = useState('09:10');
+  const [draftLocation, setDraftLocation] = useState('');
+  const [draftPeriod, setDraftPeriod] = useState('');
+  const [draftInstructor, setDraftInstructor] = useState('');
+  const [draftKind, setDraftKind] = useState<StudyEvent['kind']>('class');
   const [draftNote, setDraftNote] = useState('');
 
+  const syncedCount = useMemo(
+    () => events.filter((e) => Boolean(e.gcalEventId || e.gcalLink)).length,
+    [events]
+  );
+
+  // Build 7 dates of the displayed week
+  const weekDays = useMemo(() => {
+    return Array.from({ length: 7 }, (_, i) => {
+      const iso = addDaysISO(weekMonday, i);
+      return {
+        iso,
+        label: WEEKDAYS[i],
+        shortDate: formatDateVN(iso),
+        isToday: iso === today,
+      };
+    });
+  }, [weekMonday, today]);
+
+  const weekEnd = addDaysISO(weekMonday, 6);
+
+  // Map date -> items
   const dayMap = useMemo(() => {
     const map = new Map<
       string,
@@ -80,6 +161,10 @@ export function CalendarView({
       const rev = getEffectiveReviewDate(l);
       if (rev) ensure(rev).srsLessons.push(l);
       if (l.studyDate) ensure(l.studyDate).studiedLessons.push(l);
+    });
+
+    map.forEach((val) => {
+      val.events.sort((a, b) => (a.time || '00:00').localeCompare(b.time || '00:00'));
     });
 
     return map;
@@ -116,7 +201,11 @@ export function CalendarView({
   };
 
   const upcomingSortedEvents = useMemo(() => {
-    return [...events].sort((a, b) => a.date.localeCompare(b.date));
+    return [...events].sort((a, b) => {
+      const d = a.date.localeCompare(b.date);
+      if (d !== 0) return d;
+      return (a.time || '00:00').localeCompare(b.time || '00:00');
+    });
   }, [events]);
 
   function prevMonth() {
@@ -135,368 +224,733 @@ export function CalendarView({
       subject: draftSubject,
       date: draftDate,
       time: draftTime || undefined,
+      endTime: draftEndTime || undefined,
+      location: draftLocation.trim() || undefined,
+      period: draftPeriod.trim() || undefined,
+      instructor: draftInstructor.trim() || undefined,
       kind: draftKind,
       note: draftNote.trim() || undefined,
     });
     setDraftTitle('');
+    setDraftLocation('');
+    setDraftPeriod('');
+    setDraftInstructor('');
     setDraftNote('');
     setSelectedDate(draftDate);
+    setWeekMonday(getMondayOfISO(draftDate));
     setShowAddForm(false);
   }
 
+  async function handleGCalAppsScriptSync() {
+    if (!appsScriptUrl.trim()) {
+      onOpenSyncModal();
+      return;
+    }
+    setSyncingGcal(true);
+    setSyncMsg(null);
+    const res = await syncCalendarViaAppsScript(appsScriptUrl, events);
+    setSyncMsg({ ok: res.ok, text: res.message });
+    if (res.ok && res.events) {
+      onReplaceEvents(res.events);
+    }
+    setSyncingGcal(false);
+  }
+
   const kindInfo = (k: StudyEvent['kind']) => {
-    if (k === 'exam') return { label: 'Lịch thi', dot: 'bg-rose-600', cls: 'hue-rose', bar: 'bg-rose-600' };
-    if (k === 'practical') return { label: 'Thực hành', dot: 'bg-blue-600', cls: 'hue-blue', bar: 'bg-blue-600' };
-    if (k === 'deadline') return { label: 'Hạn nộp', dot: 'bg-amber-600', cls: 'hue-amber', bar: 'bg-amber-600' };
-    return { label: 'Ôn tập', dot: 'bg-emerald-600', cls: 'hue-green', bar: 'bg-emerald-600' };
+    if (k === 'class')
+      return {
+        label: 'Lịch học',
+        dot: 'bg-cyan-600',
+        cls: 'hue-cyan',
+        bar: 'bg-cyan-600',
+        tint: 'bg-sky-500/10 border-l-4 border-l-cyan-600',
+      };
+    if (k === 'exam')
+      return {
+        label: 'Lịch thi',
+        dot: 'bg-rose-600',
+        cls: 'hue-rose',
+        bar: 'bg-rose-600',
+        tint: 'bg-rose-500/10 border-l-4 border-l-rose-600',
+      };
+    if (k === 'practical')
+      return {
+        label: 'Thực hành',
+        dot: 'bg-blue-600',
+        cls: 'hue-blue',
+        bar: 'bg-blue-600',
+        tint: 'bg-blue-500/10 border-l-4 border-l-blue-600',
+      };
+    if (k === 'deadline')
+      return {
+        label: 'Hạn nộp',
+        dot: 'bg-amber-600',
+        cls: 'hue-amber',
+        bar: 'bg-amber-600',
+        tint: 'bg-amber-500/12 border-l-4 border-l-amber-600',
+      };
+    return {
+      label: 'Ôn tập',
+      dot: 'bg-emerald-600',
+      cls: 'hue-green',
+      bar: 'bg-emerald-600',
+      tint: 'bg-emerald-500/10 border-l-4 border-l-emerald-600',
+    };
   };
 
+  const gcalWeekUrl = `https://calendar.google.com/calendar/u/0/r/week/${weekMonday.replace(/-/g, '/')}`;
+
+  const sessionRows: Array<{
+    key: 'morning' | 'afternoon' | 'evening';
+    label: string;
+    sub: string;
+  }> = [
+    { key: 'morning', label: 'Sáng', sub: 'Tiết 1–4' },
+    { key: 'afternoon', label: 'Chiều', sub: 'Tiết 5–8' },
+    { key: 'evening', label: 'Tối', sub: 'Từ 18:00' },
+  ];
+
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Left: Interactive Liquid Glass Month Calendar */}
-      <section className="glass-surface p-5 sm:p-6 lg:col-span-7">
+    <div className="space-y-6">
+      {/* Top Toolbar & Google Calendar Sync Bar */}
+      <section className="glass-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-500/14 text-blue-800 dark:text-sky-300">
-              <CalendarIcon size={19} />
-            </span>
-            <div>
-              <h2 className="text-base font-extrabold capitalize text-[var(--text-primary)]">
-                {monthTitle}
-              </h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Hiển thị lịch thi, thực hành, mốc ôn SRS và lịch sử bài học.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                const [y, m] = today.split('-').map(Number);
-                setCursor({ year: y, month: m - 1 });
-                setSelectedDate(today);
-              }}
-              className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
-            >
-              Hôm nay
-            </button>
-            <button
-              type="button"
-              onClick={prevMonth}
-              className="btn-liquid-glass !h-8 !w-8 !p-0"
-              aria-label="Tháng trước"
-            >
-              <ChevronLeft size={15} />
-            </button>
-            <button
-              type="button"
-              onClick={nextMonth}
-              className="btn-liquid-glass !h-8 !w-8 !p-0"
-              aria-label="Tháng sau"
-            >
-              <ChevronRight size={15} />
-            </button>
-          </div>
-        </div>
-
-        {/* Legend */}
-        <div className="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium text-[var(--text-muted)]">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-600" />
-            Lịch thi
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />
-            Thực hành
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
-            Ôn tập SRS
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-600" />
-            Hạn nộp
-          </span>
-        </div>
-
-        {/* Grid */}
-        <div className="mt-4 grid grid-cols-7 gap-1.5 text-center">
-          {WEEKDAYS.map((w) => (
-            <div key={w} className="py-1.5 text-xs font-bold text-[var(--text-muted)]">
-              {w}
-            </div>
-          ))}
-          {calendarCells.map((cell, idx) => {
-            if (!cell.iso) {
-              return <div key={idx} className="h-16 rounded-2xl sm:h-20" />;
-            }
-            const info = dayMap.get(cell.iso);
-            const isToday = cell.iso === today;
-            const isSelected = cell.iso === selectedDate;
-            const eventCount = info?.events.length || 0;
-            const srsCount = info?.srsLessons.length || 0;
-
-            return (
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="glass-rail inline-flex items-center gap-1">
               <button
-                key={cell.iso}
                 type="button"
-                onClick={() => setSelectedDate(cell.iso!)}
-                className={`flex h-16 flex-col items-start justify-between rounded-2xl p-2 text-left transition sm:h-20 ${
-                  isSelected
-                    ? 'bg-blue-600/16 ring-2 ring-blue-600/70'
-                    : isToday
-                    ? 'bg-sky-500/14 ring-1 ring-sky-500/50'
-                    : 'bg-black/[0.03] hover:bg-black/[0.06] dark:bg-white/[0.04] dark:hover:bg-white/[0.09]'
+                onClick={() => setViewMode('week')}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  viewMode === 'week'
+                    ? 'seg-active'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <span
-                  className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
-                    isToday ? 'bg-blue-700 text-white' : 'text-[var(--text-primary)]'
-                  }`}
-                >
-                  {cell.day}
-                </span>
-
-                <div className="flex flex-wrap items-center gap-1">
-                  {info?.events.slice(0, 3).map((ev) => (
-                    <span
-                      key={ev.id}
-                      className={`h-2 w-2 rounded-full ${kindInfo(ev.kind).dot}`}
-                      title={ev.title}
-                    />
-                  ))}
-                  {srsCount > 0 && (
-                    <span
-                      className="h-2 w-2 rounded-full bg-emerald-600"
-                      title={`${srsCount} bài ôn SRS`}
-                    />
-                  )}
-                  {eventCount + srsCount > 4 && (
-                    <span className="text-xs font-bold text-[var(--text-muted)]">+</span>
-                  )}
-                </div>
+                <TableProperties size={14} />
+                Thời khóa biểu tuần
               </button>
-            );
-          })}
-        </div>
+              <button
+                type="button"
+                onClick={() => setViewMode('month')}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  viewMode === 'month'
+                    ? 'seg-active'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <CalendarDays size={14} />
+                Lịch tháng
+              </button>
+            </div>
 
-        {/* Selected Day Inspector (Border-top hairline instead of nested card!) */}
-        <div className="mt-5 border-t border-[var(--glass-border-subtle)] pt-5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-[var(--text-primary)]">
-              Chi tiết ngày {formatDateVN(selectedDate)}
-            </h3>
-            <button
-              type="button"
-              onClick={() => {
-                setDraftDate(selectedDate);
-                setShowAddForm(true);
-              }}
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/16 px-3 py-1 text-xs font-bold text-emerald-900 dark:text-emerald-200">
+              <CheckCircle2 size={14} />
+              Đã đồng bộ {syncedCount} lịch với Google Calendar
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={gcalWeekUrl}
+              target="_blank"
+              rel="noreferrer"
               className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
             >
-              <Plus size={13} />
-              Thêm lịch ngày này
+              Mở Google Calendar
+              <ExternalLink size={13} />
+            </a>
+
+            <button
+              type="button"
+              onClick={() => exportEventsAsICS(events)}
+              className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
+              title="Xuất toàn bộ lịch ra file .ics chuẩn Google Calendar / Apple Calendar"
+            >
+              <Download size={13} />
+              Xuất .ics
             </button>
-          </div>
 
-          <div className="mt-3 divide-y divide-[var(--glass-border-subtle)]">
-            {selectedItems.events.length === 0 &&
-            selectedItems.srsLessons.length === 0 &&
-            selectedItems.studiedLessons.length === 0 ? (
-              <p className="py-2 text-xs text-[var(--text-muted)]">
-                Ngày này hiện chưa có lịch thi, mốc ôn tập hay bài học nào.
-              </p>
-            ) : (
-              <>
-                {selectedItems.events.map((ev) => {
-                  const k = kindInfo(ev.kind);
-                  return (
-                    <div
-                      key={ev.id}
-                      className="flex items-center justify-between gap-3 py-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${k.cls}`}>
-                            {k.label}
-                          </span>
-                          <span className="text-xs text-[var(--text-muted)]">{ev.subject}</span>
-                          {ev.time && (
-                            <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                              · {ev.time}
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-1 text-sm font-bold text-[var(--text-primary)]">
-                          {ev.title}
-                        </div>
-                        {ev.note && (
-                          <div className="mt-0.5 text-xs text-[var(--text-muted)]">{ev.note}</div>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteEvent(ev.id)}
-                        className="rounded-lg p-1.5 text-rose-700 hover:bg-rose-500/12 dark:text-rose-300"
-                        title="Xóa sự kiện"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  );
-                })}
+            <button
+              type="button"
+              disabled={syncingGcal}
+              onClick={handleGCalAppsScriptSync}
+              className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
+              title="Đồng bộ 2 chiều Google Calendar qua Google Apps Script"
+            >
+              <RefreshCw size={13} className={syncingGcal ? 'animate-spin' : ''} />
+              {syncingGcal ? 'Đang đồng bộ...' : 'Đồng bộ GCal'}
+            </button>
 
-                {selectedItems.srsLessons.map((l) => (
-                  <div
-                    key={`srs-${l.id}`}
-                    className="flex items-center justify-between gap-3 py-3"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onOpenLesson(l)}
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
-                        <BrainCircuit size={13} />
-                        Mốc ôn tập SRS · {l.subject}
-                      </div>
-                      <div className="mt-0.5 truncate text-sm font-bold text-[var(--text-primary)]">
-                        {l.title}
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onReviewDone(l)}
-                      className="rounded-full bg-emerald-700 px-3 py-1 text-xs font-bold text-white"
-                    >
-                      Đã ôn ✓
-                    </button>
-                  </div>
-                ))}
-              </>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Right: Event Creation + Full Upcoming Timeline */}
-      <section className="space-y-5 lg:col-span-5">
-        <div className="glass-surface p-5 sm:p-6">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-extrabold text-[var(--text-primary)]">
-                Lịch thi & Mốc quan trọng
-              </h2>
-              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                Đếm ngược các kỳ thi thực hành, giữa kỳ, cuối kỳ và hạn nộp bài.
-              </p>
-            </div>
             <button
               type="button"
               onClick={() => setShowAddForm((v) => !v)}
-              className="btn-liquid-primary !px-3.5 !py-2 !text-xs"
+              className="btn-liquid-primary !px-3.5 !py-1.5 !text-xs"
             >
               {showAddForm ? <X size={14} /> : <Plus size={14} />}
-              {showAddForm ? 'Đóng' : 'Tạo lịch mới'}
+              {showAddForm ? 'Đóng form' : 'Thêm lịch'}
             </button>
           </div>
+        </div>
 
-          {showAddForm && (
-            <form
-              onSubmit={handleCreateEvent}
-              className="mt-4 space-y-3 border-t border-[var(--glass-border-subtle)] pt-4"
-            >
-              <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-                Tên sự kiện / Kỳ thi *
+        {syncMsg && (
+          <div
+            className={`mt-3 rounded-2xl px-4 py-2.5 text-xs font-semibold ${
+              syncMsg.ok
+                ? 'bg-emerald-500/14 text-emerald-900 dark:text-emerald-200'
+                : 'bg-amber-500/18 text-amber-900 dark:text-amber-200'
+            }`}
+          >
+            {syncMsg.text}
+          </div>
+        )}
+
+        {/* Inline Event Creation Form when toggled */}
+        {showAddForm && (
+          <form
+            onSubmit={handleCreateEvent}
+            className="mt-4 space-y-3 border-t border-[var(--glass-border-subtle)] pt-4"
+          >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] sm:col-span-5">
+                Tên buổi học / Kỳ thi *
                 <input
                   required
                   className="glass-input mt-1 !text-sm"
-                  placeholder="Ví dụ: Thi cuối kỳ Dược lý (Trắc nghiệm)"
+                  placeholder="Ví dụ: LT. Phụ sản I — Khung chậu nữ"
                   value={draftTitle}
                   onChange={(e) => setDraftTitle(e.target.value)}
                 />
               </label>
 
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-                  Loại sự kiện
-                  <select
-                    className="glass-input mt-1 !text-sm"
-                    value={draftKind}
-                    onChange={(e) => setDraftKind(e.target.value as StudyEvent['kind'])}
-                  >
-                    <option value="exam">Lịch thi</option>
-                    <option value="practical">Thực hành / Lâm sàng</option>
-                    <option value="deadline">Hạn nộp bài</option>
-                    <option value="review">Lịch tổng ôn</option>
-                  </select>
-                </label>
-
-                <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-                  Môn học
-                  <select
-                    className="glass-input mt-1 !text-sm"
-                    value={draftSubject}
-                    onChange={(e) => setDraftSubject(e.target.value)}
-                  >
-                    {subjects.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-                  Ngày *
-                  <input
-                    required
-                    type="date"
-                    className="glass-input mt-1 !text-sm"
-                    value={draftDate}
-                    onChange={(e) => setDraftDate(e.target.value)}
-                  />
-                </label>
-                <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-                  Giờ (tuỳ chọn)
-                  <input
-                    type="time"
-                    className="glass-input mt-1 !text-sm"
-                    value={draftTime}
-                    onChange={(e) => setDraftTime(e.target.value)}
-                  />
-                </label>
-              </div>
-
-              <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-                Ghi chú ôn tập
-                <textarea
-                  rows={2}
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] sm:col-span-3">
+                Loại lịch
+                <select
                   className="glass-input mt-1 !text-sm"
-                  placeholder="Phòng thi, hình thức thi, tài liệu cần mang..."
+                  value={draftKind}
+                  onChange={(e) => setDraftKind(e.target.value as StudyEvent['kind'])}
+                >
+                  <option value="class">Lịch học lý thuyết</option>
+                  <option value="practical">Thực hành / Lâm sàng</option>
+                  <option value="exam">Lịch thi</option>
+                  <option value="review">Lịch tổng ôn</option>
+                  <option value="deadline">Hạn nộp bài</option>
+                </select>
+              </label>
+
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] sm:col-span-4">
+                Môn học
+                <input
+                  list="subject-suggestions"
+                  className="glass-input mt-1 !text-sm"
+                  value={draftSubject}
+                  onChange={(e) => setDraftSubject(e.target.value)}
+                  placeholder="Chọn hoặc nhập tên môn"
+                />
+                <datalist id="subject-suggestions">
+                  {subjects.map((s) => (
+                    <option key={s} value={s} />
+                  ))}
+                </datalist>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-12">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] sm:col-span-3">
+                Ngày *
+                <input
+                  required
+                  type="date"
+                  className="glass-input mt-1 !text-sm"
+                  value={draftDate}
+                  onChange={(e) => setDraftDate(e.target.value)}
+                />
+              </label>
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] sm:col-span-2">
+                Giờ bắt đầu
+                <input
+                  type="time"
+                  className="glass-input mt-1 !text-sm"
+                  value={draftTime}
+                  onChange={(e) => setDraftTime(e.target.value)}
+                />
+              </label>
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] sm:col-span-2">
+                Giờ kết thúc
+                <input
+                  type="time"
+                  className="glass-input mt-1 !text-sm"
+                  value={draftEndTime}
+                  onChange={(e) => setDraftEndTime(e.target.value)}
+                />
+              </label>
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] sm:col-span-2">
+                Phòng học
+                <input
+                  className="glass-input mt-1 !text-sm"
+                  placeholder="VD: 11.RD"
+                  value={draftLocation}
+                  onChange={(e) => setDraftLocation(e.target.value)}
+                />
+              </label>
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] sm:col-span-3">
+                Tiết / Giảng viên
+                <input
+                  className="glass-input mt-1 !text-sm"
+                  placeholder="VD: Tiết 1 - 2"
+                  value={draftPeriod}
+                  onChange={(e) => setDraftPeriod(e.target.value)}
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] sm:col-span-4">
+                Giảng viên (tuỳ chọn)
+                <input
+                  className="glass-input mt-1 !text-sm"
+                  placeholder="VD: Võ Châu Quỳnh Anh"
+                  value={draftInstructor}
+                  onChange={(e) => setDraftInstructor(e.target.value)}
+                />
+              </label>
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] sm:col-span-6">
+                Nội dung bài học / Ghi chú
+                <input
+                  className="glass-input mt-1 !text-sm"
+                  placeholder="Bài học, phòng thi, tài liệu cần mang..."
                   value={draftNote}
                   onChange={(e) => setDraftNote(e.target.value)}
                 />
               </label>
-
-              <button type="submit" className="btn-liquid-primary w-full !py-2 !text-xs">
-                Lưu vào lịch học
-              </button>
-            </form>
-          )}
-
-          {/* Full Sorted Timeline (Hairline divided, no nested cards!) */}
-          <div className="mt-4 divide-y divide-[var(--glass-border-subtle)]">
-            {upcomingSortedEvents.length === 0 ? (
-              <div className="py-6 text-center text-xs text-[var(--text-muted)]">
-                Chưa có sự kiện nào trong lịch.
+              <div className="flex items-end sm:col-span-2">
+                <button type="submit" className="btn-liquid-primary w-full !py-2.5 !text-xs">
+                  Lưu vào lịch
+                </button>
               </div>
-            ) : (
-              upcomingSortedEvents.map((ev) => {
+            </div>
+          </form>
+        )}
+      </section>
+
+      {/* VIEW 1: Weekly University Timetable Grid */}
+      {viewMode === 'week' ? (
+        <section className="glass-surface overflow-hidden p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-extrabold text-[var(--text-primary)]">
+                Thời khóa biểu tuần · {formatShortDateVN(weekMonday)} – {formatDateVN(weekEnd)}
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                Khung giờ chuẩn: Tiết 1–2 (`07:30–09:10`) · Tiết 3–4 (`09:30–11:10`) · Tiết 5–6 (`13:30–15:10`) · Tiết 7–8 (`15:30–17:10`).
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setWeekMonday(pickInitialWeekMonday(events, today))}
+                className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
+              >
+                Tuần lịch học
+              </button>
+              <button
+                type="button"
+                onClick={() => setWeekMonday((w) => addDaysISO(w, -7))}
+                className="btn-liquid-glass !h-8 !w-8 !p-0"
+                aria-label="Tuần trước"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setWeekMonday((w) => addDaysISO(w, 7))}
+                className="btn-liquid-glass !h-8 !w-8 !p-0"
+                aria-label="Tuần sau"
+              >
+                <ChevronRight size={15} />
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full min-w-[960px] border-collapse text-left">
+              <thead>
+                <tr className="border-y border-[var(--glass-border-subtle)] bg-sky-500/8">
+                  <th className="w-24 px-3 py-3 text-xs font-extrabold text-[var(--text-secondary)]">
+                    Ca học
+                  </th>
+                  {weekDays.map((day) => (
+                    <th
+                      key={day.iso}
+                      className={`px-2.5 py-3 text-center text-xs font-extrabold ${
+                        day.isToday
+                          ? 'bg-blue-600/12 text-blue-900 dark:text-sky-200'
+                          : 'text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <div>{day.label}</div>
+                      <div className="mt-0.5 text-xs font-medium text-[var(--text-muted)]">
+                        {day.shortDate}
+                      </div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--glass-border-subtle)]">
+                {sessionRows.map((slot) => (
+                  <tr key={slot.key} className="align-top">
+                    <td className="border-r border-[var(--glass-border-subtle)] px-3 py-4">
+                      <div className="text-xs font-extrabold text-[var(--text-primary)]">
+                        {slot.label}
+                      </div>
+                      <div className="mt-0.5 text-xs text-[var(--text-muted)]">{slot.sub}</div>
+                    </td>
+                    {weekDays.map((day) => {
+                      const items = (dayMap.get(day.iso)?.events || []).filter(
+                        (e) => getSessionSlot(e.time) === slot.key
+                      );
+                      return (
+                        <td
+                          key={day.iso}
+                          className={`min-w-[135px] border-r border-[var(--glass-border-subtle)] p-2 last:border-r-0 ${
+                            day.isToday ? 'bg-blue-500/[0.04]' : ''
+                          }`}
+                        >
+                          {items.length > 0 ? (
+                            <div className="space-y-2">
+                              {items.map((ev) => {
+                                const k = kindInfo(ev.kind);
+                                return (
+                                  <div key={ev.id} className={`rounded-xl p-2.5 ${k.tint}`}>
+                                    <div className="text-xs font-extrabold leading-snug text-[var(--text-primary)]">
+                                      {ev.title}
+                                    </div>
+                                    {ev.courseCode && (
+                                      <div className="mt-1 text-xs font-medium text-[var(--text-muted)]">
+                                        {ev.courseCode}
+                                      </div>
+                                    )}
+                                    <div className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-[var(--text-secondary)]">
+                                      <Clock3 size={12} className="shrink-0" />
+                                      <span>
+                                        {ev.time}
+                                        {ev.endTime ? `–${ev.endTime}` : ''}
+                                      </span>
+                                    </div>
+                                    {ev.period && (
+                                      <div className="mt-0.5 text-xs text-[var(--text-muted)]">
+                                        {ev.period}
+                                      </div>
+                                    )}
+                                    {ev.location && (
+                                      <div className="mt-1 flex items-center gap-1 text-xs font-bold text-blue-900 dark:text-sky-200">
+                                        <MapPin size={12} className="shrink-0" />
+                                        <span>Phòng {ev.location}</span>
+                                      </div>
+                                    )}
+                                    {ev.instructor && (
+                                      <div className="mt-1 flex items-start gap-1 text-xs text-[var(--text-muted)]">
+                                        <UserRound size={12} className="mt-0.5 shrink-0" />
+                                        <span className="leading-snug">{ev.instructor}</span>
+                                      </div>
+                                    )}
+                                    {ev.note && !ev.note.startsWith('Lịch học lý thuyết') && (
+                                      <div className="mt-1 text-xs leading-snug text-[var(--text-secondary)]">
+                                        {ev.note}
+                                      </div>
+                                    )}
+                                    <div className="mt-2 flex items-center justify-between gap-1 border-t border-[var(--glass-border-subtle)] pt-1.5">
+                                      <a
+                                        href={ev.gcalLink || buildGoogleCalendarAddUrl(ev)}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1 text-xs font-bold text-blue-800 hover:underline dark:text-sky-300"
+                                      >
+                                        {ev.gcalLink ? 'GCal' : '+ GCal'}
+                                        <ArrowUpRight size={12} />
+                                      </a>
+                                      <button
+                                        type="button"
+                                        onClick={() => onDeleteEvent(ev.id)}
+                                        className="rounded p-0.5 text-[var(--text-muted)] hover:text-rose-700"
+                                        title="Xóa buổi này"
+                                      >
+                                        <Trash2 size={12} />
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <div className="h-14" />
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : (
+        /* VIEW 2: Monthly Calendar + Chronological Timeline */
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <section className="glass-surface p-5 sm:p-6 lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-500/14 text-blue-800 dark:text-sky-300">
+                  <CalendarIcon size={19} />
+                </span>
+                <div>
+                  <h2 className="text-base font-extrabold capitalize text-[var(--text-primary)]">
+                    {monthTitle}
+                  </h2>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Hiển thị lịch học, lịch thi, thực hành và mốc ôn tập SRS.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const [y, m] = today.split('-').map(Number);
+                    setCursor({ year: y, month: m - 1 });
+                    setSelectedDate(today);
+                  }}
+                  className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
+                >
+                  Hôm nay
+                </button>
+                <button
+                  type="button"
+                  onClick={prevMonth}
+                  className="btn-liquid-glass !h-8 !w-8 !p-0"
+                  aria-label="Tháng trước"
+                >
+                  <ChevronLeft size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={nextMonth}
+                  className="btn-liquid-glass !h-8 !w-8 !p-0"
+                  aria-label="Tháng sau"
+                >
+                  <ChevronRight size={15} />
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-4 text-xs font-medium text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-cyan-600" />
+                Lịch học
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-rose-600" />
+                Lịch thi
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-blue-600" />
+                Thực hành
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
+                Ôn tập SRS
+              </span>
+            </div>
+
+            <div className="mt-4 grid grid-cols-7 gap-1.5 text-center">
+              {WEEKDAYS_SHORT.map((w) => (
+                <div key={w} className="py-1.5 text-xs font-bold text-[var(--text-muted)]">
+                  {w}
+                </div>
+              ))}
+              {calendarCells.map((cell, idx) => {
+                if (!cell.iso) {
+                  return <div key={idx} className="h-16 rounded-2xl sm:h-20" />;
+                }
+                const info = dayMap.get(cell.iso);
+                const isToday = cell.iso === today;
+                const isSelected = cell.iso === selectedDate;
+                const eventCount = info?.events.length || 0;
+                const srsCount = info?.srsLessons.length || 0;
+
+                return (
+                  <button
+                    key={cell.iso}
+                    type="button"
+                    onClick={() => setSelectedDate(cell.iso!)}
+                    className={`flex h-16 flex-col items-start justify-between rounded-2xl p-2 text-left transition sm:h-20 ${
+                      isSelected
+                        ? 'bg-blue-600/16 ring-2 ring-blue-600/70'
+                        : isToday
+                        ? 'bg-sky-500/14 ring-1 ring-sky-500/50'
+                        : 'bg-black/[0.03] hover:bg-black/[0.06] dark:bg-white/[0.04] dark:hover:bg-white/[0.09]'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
+                        isToday ? 'bg-blue-700 text-white' : 'text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {cell.day}
+                    </span>
+
+                    <div className="flex flex-wrap items-center gap-1">
+                      {info?.events.slice(0, 4).map((ev) => (
+                        <span
+                          key={ev.id}
+                          className={`h-2 w-2 rounded-full ${kindInfo(ev.kind).dot}`}
+                          title={ev.title}
+                        />
+                      ))}
+                      {srsCount > 0 && (
+                        <span
+                          className="h-2 w-2 rounded-full bg-emerald-600"
+                          title={`${srsCount} bài ôn SRS`}
+                        />
+                      )}
+                      {eventCount + srsCount > 5 && (
+                        <span className="text-xs font-bold text-[var(--text-muted)]">+</span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 border-t border-[var(--glass-border-subtle)] pt-5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                  Chi tiết ngày {formatDateVN(selectedDate)}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftDate(selectedDate);
+                    setShowAddForm(true);
+                  }}
+                  className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
+                >
+                  <Plus size={13} />
+                  Thêm lịch ngày này
+                </button>
+              </div>
+
+              <div className="mt-3 divide-y divide-[var(--glass-border-subtle)]">
+                {selectedItems.events.length === 0 && selectedItems.srsLessons.length === 0 ? (
+                  <p className="py-2 text-xs text-[var(--text-muted)]">
+                    Ngày này hiện chưa có lịch học, lịch thi hay mốc ôn tập nào.
+                  </p>
+                ) : (
+                  <>
+                    {selectedItems.events.map((ev) => {
+                      const k = kindInfo(ev.kind);
+                      return (
+                        <div key={ev.id} className="flex items-start justify-between gap-3 py-3">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${k.cls}`}
+                              >
+                                {k.label}
+                              </span>
+                              {ev.time && (
+                                <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                                  {ev.time}
+                                  {ev.endTime ? ` – ${ev.endTime}` : ''}
+                                </span>
+                              )}
+                              {ev.location && (
+                                <span className="text-xs font-bold text-blue-900 dark:text-sky-200">
+                                  · Phòng {ev.location}
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1 text-sm font-bold text-[var(--text-primary)]">
+                              {ev.title}
+                            </div>
+                            {ev.instructor && (
+                              <div className="mt-0.5 text-xs text-[var(--text-muted)]">
+                                GV: {ev.instructor}
+                              </div>
+                            )}
+                            {ev.note && (
+                              <div className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                                {ev.note}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <a
+                              href={ev.gcalLink || buildGoogleCalendarAddUrl(ev)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn-liquid-glass !px-2.5 !py-1 !text-xs"
+                            >
+                              {ev.gcalLink ? 'GCal ↗' : '+ GCal'}
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => onDeleteEvent(ev.id)}
+                              className="rounded-lg p-1.5 text-rose-700 hover:bg-rose-500/12 dark:text-rose-300"
+                              title="Xóa sự kiện"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {selectedItems.srsLessons.map((l) => (
+                      <div
+                        key={`srs-${l.id}`}
+                        className="flex items-center justify-between gap-3 py-3"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onOpenLesson(l)}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                            <BrainCircuit size={13} />
+                            Mốc ôn tập SRS · {l.subject}
+                          </div>
+                          <div className="mt-0.5 truncate text-sm font-bold text-[var(--text-primary)]">
+                            {l.title}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onReviewDone(l)}
+                          className="rounded-full bg-emerald-700 px-3 py-1 text-xs font-bold text-white"
+                        >
+                          Đã ôn ✓
+                        </button>
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Right: Full Sorted Timeline */}
+          <section className="glass-surface p-5 sm:p-6 lg:col-span-5">
+            <h2 className="text-base font-extrabold text-[var(--text-primary)]">
+              Toàn bộ Lịch học & Lịch thi ({upcomingSortedEvents.length})
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+              Sắp xếp theo thứ tự thời gian, có liên kết mở trực tiếp trên Google Calendar.
+            </p>
+
+            <div className="mt-4 max-h-[640px] divide-y divide-[var(--glass-border-subtle)] overflow-y-auto pr-1">
+              {upcomingSortedEvents.map((ev) => {
                 const daysLeft = diffDaysISO(today, ev.date);
                 const k = kindInfo(ev.kind);
                 return (
@@ -514,29 +968,26 @@ export function CalendarView({
                           <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${k.cls}`}>
                             {k.label}
                           </span>
-                          <span className="text-xs font-semibold text-[var(--text-muted)]">
-                            {ev.subject}
-                          </span>
+                          {ev.location && (
+                            <span className="text-xs font-bold text-blue-900 dark:text-sky-200">
+                              Phòng {ev.location}
+                            </span>
+                          )}
                         </div>
                         <div className="mt-1 text-sm font-bold text-[var(--text-primary)]">
                           {ev.title}
                         </div>
-                        {ev.note && (
-                          <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                            {ev.note}
-                          </p>
-                        )}
-                        <div className="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-                          <Clock3 size={12} />
-                          <span>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock3 size={12} />
                             {formatDateVN(ev.date)}
-                            {ev.time ? ` lúc ${ev.time}` : ''}
+                            {ev.time ? ` · ${ev.time}${ev.endTime ? `–${ev.endTime}` : ''}` : ''}
                           </span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex flex-col items-end gap-2">
+                    <div className="flex flex-col items-end gap-1.5">
                       <span
                         className={`rounded-xl px-2.5 py-1 text-xs font-extrabold whitespace-nowrap ${
                           daysLeft < 0
@@ -554,22 +1005,23 @@ export function CalendarView({
                           ? 'Hôm nay'
                           : `Còn ${daysLeft}d`}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteEvent(ev.id)}
-                        className="rounded-lg p-1 text-[var(--text-muted)] transition hover:bg-rose-500/12 hover:text-rose-700"
-                        title="Xóa sự kiện"
+                      <a
+                        href={ev.gcalLink || buildGoogleCalendarAddUrl(ev)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-blue-800 hover:underline dark:text-sky-300"
                       >
-                        <Trash2 size={13} />
-                      </button>
+                        {ev.gcalLink ? 'Mở GCal' : '+ GCal'}
+                        <ArrowUpRight size={12} />
+                      </a>
                     </div>
                   </div>
                 );
-              })
-            )}
-          </div>
+              })}
+            </div>
+          </section>
         </div>
-      </section>
+      )}
     </div>
   );
 }

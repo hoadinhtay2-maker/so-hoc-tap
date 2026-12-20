@@ -270,9 +270,13 @@ export function DashboardView({
 
   const upcomingEvents = useMemo(() => {
     return [...events]
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .filter((e) => diffDaysISO(today, e.date) >= -1)
-      .slice(0, 5);
+      .sort((a, b) => {
+        const d = a.date.localeCompare(b.date);
+        if (d !== 0) return d;
+        return (a.time || '00:00').localeCompare(b.time || '00:00');
+      })
+      .filter((e) => diffDaysISO(today, e.date) >= 0)
+      .slice(0, 6);
   }, [events, today]);
 
   const streakDots = useMemo(() => {
@@ -291,6 +295,7 @@ export function DashboardView({
   const semesterGoalCount = Math.round((lessons.length * goals.semesterTargetPercent) / 100);
 
   const eventKindBadge = (kind: StudyEvent['kind']) => {
+    if (kind === 'class') return { label: 'Lịch học', cls: 'hue-cyan', bar: 'bg-cyan-600' };
     if (kind === 'exam') return { label: 'Lịch thi', cls: 'hue-rose', bar: 'bg-rose-600' };
     if (kind === 'practical') return { label: 'Thực hành', cls: 'hue-blue', bar: 'bg-blue-600' };
     if (kind === 'deadline') return { label: 'Hạn nộp', cls: 'hue-amber', bar: 'bg-amber-600' };
@@ -1088,7 +1093,7 @@ export function DashboardView({
               <div className="flex items-center gap-2">
                 <CalendarClock size={17} className="text-blue-700 dark:text-sky-400" />
                 <h2 className="text-base font-bold text-[var(--text-primary)]">
-                  Lịch thi & Mốc sắp tới
+                  Lịch học & Lịch thi sắp tới
                 </h2>
               </div>
               <div className="flex items-center gap-1.5">
@@ -1105,7 +1110,7 @@ export function DashboardView({
                   onClick={() => onJumpToTab('calendar')}
                   className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
                 >
-                  Lịch tháng
+                  TKB tuần
                 </button>
               </div>
             </div>
@@ -1143,12 +1148,30 @@ export function DashboardView({
                           <div className="mt-1 text-sm font-bold text-[var(--text-primary)]">
                             {ev.title}
                           </div>
-                          <div className="mt-1 flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-                            <Clock3 size={12} />
-                            <span>
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                            <span className="inline-flex items-center gap-1">
+                              <Clock3 size={12} />
                               {formatDateVN(ev.date)}
-                              {ev.time ? ` · ${ev.time}` : ''}
+                              {ev.time
+                                ? ` · ${ev.time}${ev.endTime ? `–${ev.endTime}` : ''}`
+                                : ''}
                             </span>
+                            {ev.location && (
+                              <span className="font-semibold text-blue-900 dark:text-sky-200">
+                                · Phòng {ev.location}
+                              </span>
+                            )}
+                            {ev.gcalLink && (
+                              <a
+                                href={ev.gcalLink}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-0.5 font-bold text-emerald-800 hover:underline dark:text-emerald-300"
+                              >
+                                GCal
+                                <ArrowUpRight size={11} />
+                              </a>
+                            )}
                           </div>
                         </div>
                       </div>
