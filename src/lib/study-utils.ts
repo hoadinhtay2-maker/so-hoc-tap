@@ -299,28 +299,35 @@ export function calculateGradeInfo(
   scores: [number | null, number | null, number | null],
   targetGrade: number
 ) {
-  const sumW = weights[0] + weights[1] + weights[2];
-  const s0 = scores[0];
-  const s1 = scores[1];
-  const s2 = scores[2];
+  const w0 = Math.max(0, Number(weights[0]) || 0);
+  const w1 = Math.max(0, Number(weights[1]) || 0);
+  const w2 = Math.max(0, Number(weights[2]) || 0);
+  const sumW = w0 + w1 + w2;
 
-  const allEntered = s0 !== null && s1 !== null && s2 !== null;
+  const s0 = w0 > 0 ? scores[0] : null;
+  const s1 = w1 > 0 ? scores[1] : null;
+  const s2 = w2 > 0 ? scores[2] : null;
+
+  const need0 = w0 > 0;
+  const need1 = w1 > 0;
+  const need2 = w2 > 0;
+
+  const allEntered =
+    sumW > 0 && (!need0 || s0 !== null) && (!need1 || s1 !== null) && (!need2 || s2 !== null);
+
   const currentWeighted =
-    (s0 ?? 0) * weights[0] + (s1 ?? 0) * weights[1] + (s2 ?? 0) * weights[2];
+    (s0 !== null ? s0 * w0 : 0) + (s1 !== null ? s1 * w1 : 0) + (s2 !== null ? s2 * w2 : 0);
   const enteredWeight =
-    (s0 !== null ? weights[0] : 0) +
-    (s1 !== null ? weights[1] : 0) +
-    (s2 !== null ? weights[2] : 0);
+    (s0 !== null ? w0 : 0) + (s1 !== null ? w1 : 0) + (s2 !== null ? w2 : 0);
 
   const finalScore = allEntered ? Number((currentWeighted / sumW).toFixed(2)) : null;
   const partialAvg = enteredWeight > 0 ? Number((currentWeighted / enteredWeight).toFixed(2)) : null;
 
-  // Needed final exam score (component 3) when s0 & s1 are known
+  // Needed final exam score (component 3) when all prior active components are entered
   let neededFinal: number | null = null;
-  if (s0 !== null && s1 !== null && weights[2] > 0) {
-    neededFinal = Number(
-      ((targetGrade * sumW - s0 * weights[0] - s1 * weights[1]) / weights[2]).toFixed(2)
-    );
+  if (sumW > 0 && w2 > 0 && (!need0 || s0 !== null) && (!need1 || s1 !== null)) {
+    const priorWeighted = (s0 !== null ? s0 * w0 : 0) + (s1 !== null ? s1 * w1 : 0);
+    neededFinal = Number(((targetGrade * sumW - priorWeighted) / w2).toFixed(2));
   }
 
   const refScore = finalScore ?? partialAvg;
