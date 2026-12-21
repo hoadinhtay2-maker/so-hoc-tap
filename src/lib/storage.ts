@@ -388,13 +388,89 @@ function buildStarterEvents(): StudyEvent[] {
   ];
 }
 
+const HK2_DEFAULT_SUBJECTS = [
+  {
+    id: 'hk2-l1',
+    subject: 'Khoa học môi trường và Sức khỏe môi trường',
+    title: '1. Bài 1: Môi trường và sức khỏe',
+  },
+  {
+    id: 'hk2-l2',
+    subject: 'Khoa học hành vi và GDSK',
+    title: '1. Bài mở đầu — Khoa học hành vi và GDSK',
+  },
+  {
+    id: 'hk2-l3',
+    subject: 'Tin học ứng dụng',
+    title: '1. Thực hành Tin học ứng dụng buổi 1 - SPSS',
+  },
+  {
+    id: 'hk2-l4',
+    subject: 'Huyết học cơ sở',
+    title: '1. Đại cương về huyết học - truyền máu',
+  },
+  {
+    id: 'hk2-l5',
+    subject: 'Lịch sử Đảng Cộng sản Việt Nam',
+    title: '1. Bài mở đầu — Lịch sử Đảng Cộng sản Việt Nam',
+  },
+  {
+    id: 'hk2-l6',
+    subject: 'LT.Phụ sản I',
+    title: '1. Bài mở đầu — LT.Phụ sản I',
+  },
+  {
+    id: 'hk2-l7',
+    subject: 'LT.Phụ sản II',
+    title: '1. Bài mở đầu — LT.Phụ sản II',
+  },
+];
+
+function buildHK2StarterLessons(): Lesson[] {
+  return HK2_DEFAULT_SUBJECTS.map((item) =>
+    normalizeLesson({
+      id: item.id,
+      title: item.title,
+      subject: item.subject,
+      status: 'Chưa học',
+      progress: 0,
+      studyDate: '2026-12-21',
+      completedDate: '',
+      links: '',
+      docs: false,
+      note: '',
+      priority: 'medium',
+      srsStage: 0,
+      nextReviewDate: '',
+      lastReviewedDate: '',
+      studyMinutes: 0,
+    })
+  );
+}
+
+function buildHK2StarterGuides(): SubjectGuide[] {
+  return HK2_DEFAULT_SUBJECTS.map((item, idx) => ({
+    id: `guide-hk2-${idx + 1}`,
+    subject: item.subject,
+    weights: [1, 2, 7] as [number, number, number],
+    weightLabels: ['Quá trình (HS1)', 'Giữa kỳ / TH (HS2)', 'Thi Cuối kỳ (HS7)'] as [
+      string,
+      string,
+      string,
+    ],
+    scores: [null, null, null] as [number | null, number | null, number | null],
+    targetGrade: 8.5,
+    content: `Cẩm nang môn ${item.subject}\n\n• Tài liệu chính & giáo trình:\n• Trọng tâm kiểm tra giữa kỳ / thực hành:\n• Kinh nghiệm ôn thi cuối kỳ:`,
+  }));
+}
+
 export function createDefaultSemesterMeta(): SemesterMeta {
   return {
-    id: 'sem-y3-hk1-2026',
-    name: 'Năm 3 · Học kỳ I',
+    id: 'sem-y3-hk2-2026',
+    name: 'Năm 3 · Học kỳ II',
     academicYear: '2026',
-    startDate: '2026-09-01',
-    note: 'Nhập từ bảng tính NĂM 3 - HKI',
+    startDate: '2026-12-21',
+    note: 'Học kỳ II · Năm 3 (7 học phần chính)',
   };
 }
 
@@ -481,7 +557,7 @@ export function buildArchiveFromState(
 
 export function createDefaultState(): AppState {
   const raw = seedData as RawSeed;
-  const lessons = raw.records.map((rec, idx) => {
+  const hk1Lessons = raw.records.map((rec, idx) => {
     const normalized = normalizeLesson(rec);
     if (
       normalized.status !== 'Finish' &&
@@ -495,13 +571,53 @@ export function createDefaultState(): AppState {
     return normalized;
   });
 
+  const hk1Guides = buildInitialGuides(raw.guides || []);
+  const hk1Pinned = buildInitialPinned(raw.pinned || '');
+  const hk1Completed = hk1Lessons.filter((l) => l.status === 'Finish').length;
+
+  const hk1Archive: ArchivedSemester = {
+    id: 'archive-y3-hk1-2026',
+    name: 'Năm 3 · Học kỳ I',
+    academicYear: '2026',
+    startDate: '2026-09-01',
+    archivedAt: '2026-12-20T10:53:09.016Z',
+    note: 'Nhập từ bảng tính NĂM 3 - HKI (đã đóng gói khi chuyển sang Học kỳ II)',
+    summary: {
+      totalLessons: hk1Lessons.length,
+      completedLessons: hk1Completed,
+      completionPercent: hk1Lessons.length
+        ? Math.round((hk1Completed / hk1Lessons.length) * 100)
+        : 0,
+      totalStudyMinutes: 0,
+      subjectCount: computeGroupProgress(hk1Lessons).length,
+      estimatedGpa4: null,
+      bestStreak: 2,
+    },
+    snapshot: {
+      lessons: hk1Lessons,
+      events: buildStarterEvents(),
+      sessions: [],
+      goals: {
+        weeklyLessonsTarget: 4,
+        weeklyMinutesTarget: 300,
+        semesterTargetPercent: 100,
+        dailyReviewTarget: 3,
+      },
+      pinnedResources: hk1Pinned,
+      guides: hk1Guides,
+      todos: [],
+      quickNotes: [],
+    },
+  };
+
   return {
-    version: 4,
+    version: 5,
+    updatedAt: undefined,
     appliedSyncBatches: [SYNCED_TIMETABLE_BATCH_ID],
     currentSemester: createDefaultSemesterMeta(),
-    archivedSemesters: [],
-    lessons,
-    events: [...buildSyncedTimetableEvents(), ...buildStarterEvents()],
+    archivedSemesters: [hk1Archive],
+    lessons: buildHK2StarterLessons(),
+    events: buildSyncedTimetableEvents(),
     sessions: [],
     goals: {
       weeklyLessonsTarget: 4,
@@ -509,14 +625,14 @@ export function createDefaultState(): AppState {
       semesterTargetPercent: 100,
       dailyReviewTarget: 3,
     },
-    pinnedResources: buildInitialPinned(raw.pinned || ''),
-    guides: buildInitialGuides(raw.guides || []),
+    pinnedResources: hk1Pinned,
+    guides: buildHK2StarterGuides(),
     todos: buildStarterTodos(),
     quickNotes: buildStarterQuickNotes(),
     sync: {
       appsScriptUrl: '',
       sheetUrl: DEFAULT_SHEET_URL,
-      autoSync: false,
+      autoSync: true,
       lastSyncedAt: null,
     },
     theme: 'light',
@@ -540,14 +656,15 @@ export function loadAppState(): AppState {
     }
 
     return {
-      version: 4,
+      version: 5,
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : undefined,
       appliedSyncBatches: applied,
       currentSemester: parsed.currentSemester
         ? { ...fallback.currentSemester, ...parsed.currentSemester }
         : fallback.currentSemester,
       archivedSemesters: Array.isArray(parsed.archivedSemesters)
         ? parsed.archivedSemesters
-        : [],
+        : fallback.archivedSemesters,
       lessons: Array.isArray(parsed.lessons)
         ? parsed.lessons.map((l) => normalizeLesson(l))
         : fallback.lessons,

@@ -31,7 +31,7 @@ import type {
 } from '@/lib/types';
 import { buildArchiveFromState, clearAppState, loadAppState, saveAppState } from '@/lib/storage';
 import { advanceSRSStage, todayISO } from '@/lib/study-utils';
-import { exportSemesterPackageJSON, pushToAppsScript } from '@/lib/sync';
+import { exportSemesterPackageJSON, pullFromAppsScript, pushToAppsScript } from '@/lib/sync';
 import {
   deleteCalendarEventViaAppsScript,
   syncCalendarViaAppsScript,
@@ -70,6 +70,7 @@ export default function App() {
   const [gcalSyncing, setGcalSyncing] = useState(false);
 
   const gcalSyncLockRef = useRef(false);
+  const cloudSyncLockRef = useRef(false);
   const lastAutoGcalRef = useRef(0);
   const latestStateRef = useRef(state);
   latestStateRef.current = state;
@@ -112,9 +113,10 @@ export default function App() {
         sync: {
           ...prev.sync,
           appsScriptUrl: rawUrl,
+          autoSync: true,
         },
       }));
-      showToast('Đã lưu tự động URL Đồng bộ vào trình duyệt! Đang kéo lịch Google Calendar...');
+      showToast('Đã kết nối Đám mây thành công! Đang tải dữ liệu Học kỳ & Lịch mới nhất...');
     };
 
     applyHashConnect();
@@ -141,7 +143,10 @@ export default function App() {
   const updateState = useCallback(
     (updater: (prev: AppState) => AppState) => {
       setState((prev) => {
-        const next = updater(prev);
+        const next: AppState = {
+          ...updater(prev),
+          updatedAt: new Date().toISOString(),
+        };
         triggerAutoSync(next);
         return next;
       });
@@ -397,34 +402,111 @@ export default function App() {
     [isArchivePreview, showToast]
   );
 
-  // Real-time Automatic Google Calendar Sync: on app open, tab focus/return, and every 2 minutes
+  // Automatic 2-Way Cloud Database Sync (Google Sheets DB across Laptop & Phone)
+  const syncCloudDatabase = useCallback(
+    async (silent = true, overrideUrl?: string): Promise<StudyEvent[] | undefined> => {
+      const current = latestStateRef.current;
+      const targetUrl = (overrideUrl ?? current.sync.appsScriptUrl ?? '').trim();
+      if (!targetUrl || isArchivePreview) return undefined;
+      if (cloudSyncLockRef.current) return undefined;
+
+      cloudSyncLockRef.current = true;
+      try {
+        const pullRes = await pullFromAppsScript(targetUrl);
+        if (!pullRes.ok) {
+          if (!silent) showToast(pullRes.message);
+          return undefined;
+        }
+
+        const latestLocal = latestStateRef.current;
+        const localStamp = latestLocal.updatedAt || '';
+        const cloudStamp = pullRes.cloudUpdatedAt || '';
+
+        // Cloud has newer data OR this device is fresh (no local edits yet) -> pull from Cloud DB!
+        if (pullRes.hasCloudData && (!localStamp || (cloudStamp && cloudStamp > localStamp))) {
+          const pulled = pullRes.data || {};
+          const nextEvents = Array.isArray(pulled.events) ? pulled.events : latestLocal.events;
+          setState((prev) => ({
+            ...prev,
+            ...pulled,
+            updatedAt: cloudStamp || prev.updatedAt || new Date().toISOString(),
+            sync: {
+              ...prev.sync,
+              lastSyncedAt: pullRes.syncedAt ?? new Date().toISOString(),
+            },
+          }));
+          const semName = pulled.currentSemester?.name || 'Google Sheet';
+          showToast(`Đã đồng bộ dữ liệu mới nhất (${semName}) từ Đám mây!`);
+          return nextEvents;
+        }
+
+        // Local has newer edits OR cloud is still empty -> push local state to Cloud DB!
+        if (
+          latestLocal.sync.autoSync &&
+          (!pullRes.hasCloudData || (localStamp && (!cloudStamp || localStamp > cloudStamp)))
+        ) {
+          const pushRes = await pushToAppsScript(targetUrl, latestLocal);
+          if (pushRes.ok) {
+            setState((prev) => ({
+              ...prev,
+              sync: {
+                ...prev.sync,
+                lastSyncedAt: pushRes.syncedAt ?? new Date().toISOString(),
+              },
+            }));
+          }
+          return latestLocal.events;
+        }
+
+        // Timestamps match -> just refresh lastSyncedAt quietly
+        setState((prev) => ({
+          ...prev,
+          sync: {
+            ...prev.sync,
+            lastSyncedAt: pullRes.syncedAt ?? new Date().toISOString(),
+          },
+        }));
+        return latestLocal.events;
+      } finally {
+        cloudSyncLockRef.current = false;
+      }
+    },
+    [isArchivePreview, showToast]
+  );
+
+  // Real-time Automatic Cloud DB + Google Calendar Sync: on app open, tab focus/return, and every 90s
   useEffect(() => {
     const url = state.sync.appsScriptUrl.trim();
     if (!url || isArchivePreview) return;
 
-    // Immediate pull on mount / when Apps Script URL is first saved
-    void syncGCalNow(true);
+    const runFullAutoSync = async () => {
+      const syncedEvents = await syncCloudDatabase(true, url);
+      await syncGCalNow(true, syncedEvents, url);
+    };
+
+    // Immediate sync on mount / when Apps Script URL is connected
+    void runFullAutoSync();
 
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState !== 'visible') return;
       if (Date.now() - lastAutoGcalRef.current < 20_000) return;
-      void syncGCalNow(true);
+      void runFullAutoSync();
     };
 
     window.addEventListener('focus', handleVisibilityOrFocus);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        void syncGCalNow(true);
+        void runFullAutoSync();
       }
-    }, 120_000);
+    }, 90_000);
 
     return () => {
       window.removeEventListener('focus', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       window.clearInterval(intervalId);
     };
-  }, [state.sync.appsScriptUrl, isArchivePreview, syncGCalNow]);
+  }, [state.sync.appsScriptUrl, isArchivePreview, syncCloudDatabase, syncGCalNow]);
 
   const handleAddEvent = useCallback(
     (ev: StudyEvent) => {
@@ -788,18 +870,25 @@ export default function App() {
   const navItems: Array<{
     id: TabKey;
     label: string;
+    shortLabel: string;
     icon: typeof LayoutDashboard;
     badge?: number;
   }> = [
-    { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
-    { id: 'lessons', label: 'Kho bài giảng', icon: Library },
-    { id: 'checklist', label: 'Việc cần làm', icon: ListChecks, badge: openTodoCount },
-    { id: 'calendar', label: 'Lịch & Thi', icon: CalendarDays },
-    { id: 'guides', label: 'Cẩm nang & Điểm', icon: BookMarked },
+    { id: 'dashboard', label: 'Tổng quan', shortLabel: 'Tổng quan', icon: LayoutDashboard },
+    { id: 'lessons', label: 'Kho bài giảng', shortLabel: 'Bài học', icon: Library },
+    {
+      id: 'checklist',
+      label: 'Việc cần làm',
+      shortLabel: 'Việc làm',
+      icon: ListChecks,
+      badge: openTodoCount,
+    },
+    { id: 'calendar', label: 'Lịch & Thi', shortLabel: 'Lịch', icon: CalendarDays },
+    { id: 'guides', label: 'Cẩm nang & Điểm', shortLabel: 'Cẩm nang', icon: BookMarked },
   ];
 
   return (
-    <div className="relative min-h-screen pb-24">
+    <div className="relative min-h-screen pb-32 md:pb-24">
       {/* Living Crystalline Aurora Canvas */}
       <div className="liquid-canvas" aria-hidden="true">
         <div className="liquid-orb liquid-orb-1" />
@@ -808,19 +897,19 @@ export default function App() {
       </div>
 
       {/* Floating Liquid Glass Top Header */}
-      <header className="sticky top-3 z-30 mx-auto max-w-[1440px] px-4 sm:px-6">
-        <div className="glass-pill glass-refract flex items-center justify-between gap-2.5 px-4 py-2.5 sm:px-5">
+      <header className="sticky top-2.5 z-30 mx-auto max-w-[1440px] px-3 sm:top-3 sm:px-6">
+        <div className="glass-pill glass-refract flex items-center justify-between gap-2 px-3 py-2 sm:gap-2.5 sm:px-5 sm:py-2.5">
           {/* Brand + Active Semester Trigger */}
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex min-w-0 shrink items-center gap-2 sm:shrink-0 sm:gap-2.5">
             <button
               type="button"
               onClick={() => setActiveTab('dashboard')}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-700 to-sky-600 text-white shadow-sm"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-700 to-sky-600 text-white shadow-sm sm:h-10 sm:w-10"
               aria-label="Về trang tổng quan"
             >
-              <BookOpen size={20} />
+              <BookOpen size={19} />
             </button>
-            <div className="hidden sm:block">
+            <div className="min-w-0">
               <button
                 type="button"
                 onClick={() => setActiveTab('dashboard')}
@@ -831,7 +920,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSemesterOpen(true)}
-                className="block max-w-[140px] truncate text-left text-xs font-medium text-[var(--text-muted)] hover:text-blue-700 2xl:max-w-[180px] dark:hover:text-sky-300"
+                className="block max-w-[130px] truncate text-left text-xs font-medium text-[var(--text-muted)] hover:text-blue-700 sm:max-w-[155px] 2xl:max-w-[180px] dark:hover:text-sky-300"
                 title="Quản lý & Đóng gói học kỳ"
               >
                 {displayedSemesterLabel}
@@ -940,7 +1029,8 @@ export default function App() {
               type="button"
               onClick={() => handleNewLesson()}
               disabled={isArchivePreview}
-              className="btn-liquid-primary shrink-0 whitespace-nowrap !px-3.5 !py-2 !text-xs disabled:opacity-50"
+              className="btn-liquid-primary shrink-0 whitespace-nowrap !px-3 !py-2 !text-xs disabled:opacity-50 sm:!px-3.5"
+              aria-label="Thêm bài học mới"
             >
               <Plus size={15} />
               <span className="hidden sm:inline">Thêm bài</span>
@@ -948,8 +1038,11 @@ export default function App() {
           </div>
         </div>
 
-        {/* Mobile / Tablet Nav Tabs */}
-        <nav className="glass-pill mt-2.5 flex items-center justify-between gap-1 p-1 xl:hidden">
+        {/* Tablet Nav Tabs (md..lg) */}
+        <nav
+          aria-label="Điều hướng máy tính bảng"
+          className="glass-pill mt-2.5 hidden items-center justify-between gap-1 p-1 md:flex xl:hidden"
+        >
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -963,7 +1056,7 @@ export default function App() {
                 }`}
               >
                 <Icon size={14} />
-                <span className="hidden sm:inline">{item.label}</span>
+                <span>{item.label}</span>
                 {typeof item.badge === 'number' && item.badge > 0 && (
                   <span className="rounded-full bg-blue-500/16 px-1.5 py-0.5 text-xs font-extrabold leading-none text-blue-900 dark:bg-sky-400/24 dark:text-sky-100">
                     {item.badge}
@@ -975,8 +1068,45 @@ export default function App() {
         </nav>
       </header>
 
+      {/* Mobile Floating Liquid Glass Bottom Tab Bar (< md) */}
+      <nav
+        aria-label="Điều hướng điện thoại"
+        className="mobile-bottom-dock fixed inset-x-2.5 bottom-2.5 z-40 grid grid-cols-5 items-center gap-0.5 rounded-[24px] p-1 md:hidden"
+      >
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setActiveTab(item.id);
+                if (item.id !== 'calendar') setCalendarOpenAdd(false);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 py-2 text-xs font-bold transition ${
+                active
+                  ? 'seg-active'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <span className="relative inline-flex">
+                <Icon size={17} />
+                {typeof item.badge === 'number' && item.badge > 0 && (
+                  <span className="absolute -top-1.5 -right-3 flex min-w-[18px] items-center justify-center rounded-full bg-blue-700 px-1 text-xs font-extrabold leading-tight text-white">
+                    {item.badge > 9 ? '9+' : item.badge}
+                  </span>
+                )}
+              </span>
+              <span className="max-w-full truncate text-xs leading-tight">{item.shortLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
+
       {/* Main Content Workspace */}
-      <main className="relative z-10 mx-auto max-w-[1440px] px-4 pt-6 sm:px-6">
+      <main className="relative z-10 mx-auto max-w-[1440px] px-3 pt-4 sm:px-6 sm:pt-6">
         {/* Read-Only Archive Time-Machine Banner */}
         {viewingArchive && (
           <div className="glass-surface mb-6 flex flex-wrap items-center justify-between gap-3 border-amber-500/40 px-5 py-3.5">
@@ -1216,10 +1346,10 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="glass-pill animate-pop-in fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 border-emerald-400/45 bg-emerald-700/95 px-4 py-2.5 text-xs font-bold text-white shadow-xl"
+          className="glass-pill animate-pop-in fixed bottom-24 left-1/2 z-50 flex max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-2 border-emerald-400/45 bg-emerald-700/95 px-4 py-2.5 text-xs font-bold text-white shadow-xl md:bottom-6"
         >
-          <Check size={15} />
-          <span>{toast}</span>
+          <Check size={15} className="shrink-0" />
+          <span className="truncate">{toast}</span>
         </div>
       )}
     </div>

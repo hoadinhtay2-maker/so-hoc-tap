@@ -134,7 +134,7 @@ export function SyncModal({
   return (
     <div className="glass-backdrop" onClick={onClose}>
       <div
-        className="glass-strong animate-pop-in max-h-[90vh] w-full max-w-2xl overflow-y-auto p-6"
+        className="glass-strong animate-pop-in max-h-[90vh] w-full max-w-2xl overflow-y-auto p-4 sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
@@ -144,10 +144,10 @@ export function SyncModal({
             </span>
             <div>
               <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
-                Đồng bộ Google Calendar, Sheet & Sao lưu
+                Đám mây (Google Sheet &amp; Calendar)
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
-                Tự động đồng bộ 2 chiều Google Calendar khi mở web, quay lại tab & mỗi 2 phút qua Apps Script (miễn phí).
+                Tự động đồng bộ 2 chiều toàn bộ dữ liệu học tập + lịch giữa Máy tính &amp; Điện thoại (miễn phí).
               </p>
             </div>
           </div>
@@ -199,7 +199,7 @@ export function SyncModal({
               }}
               className="h-4 w-4 accent-blue-700"
             />
-            <span>Tự động đẩy lên Google Sheet sau mỗi thay đổi (chạy nền)</span>
+            <span>Tự động đồng bộ 2 chiều với Google Sheet (Máy tính ↔ Điện thoại)</span>
           </label>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -336,11 +336,15 @@ export function SyncModal({
             <button
               type="button"
               onClick={() => {
-                if (window.confirm('Khôi phục toàn bộ về 28 bài học gốc từ Sheet NĂM 3 - HKI?')) {
+                if (
+                  window.confirm(
+                    'Khôi phục về dữ liệu khởi tạo mặc định Học kỳ II (vẫn giữ bản đóng gói Học kỳ I trong Kho học kỳ)?'
+                  )
+                ) {
                   onResetDefault();
                   setFeedback({
                     ok: true,
-                    text: 'Đã khôi phục về dữ liệu khởi tạo gốc (28 bài học).',
+                    text: 'Đã khôi phục về dữ liệu khởi tạo Học kỳ II (kèm Kho lưu trữ Học kỳ I).',
                   });
                 }
               }}

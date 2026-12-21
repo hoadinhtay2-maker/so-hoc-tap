@@ -114,12 +114,41 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
+  overflow-x: clip;
   font-family: var(--font-sans);
   background: var(--bg-base);
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
   transition: background-color 0.35s ease, color 0.25s ease;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-bottom-dock {
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(30px) saturate(210%);
+  -webkit-backdrop-filter: blur(30px) saturate(210%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    0 18px 42px -10px rgba(14, 42, 92, 0.24),
+    0 4px 12px rgba(14, 42, 92, 0.10),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.92);
+  padding-bottom: max(4px, env(safe-area-inset-bottom));
+}
+
+html.dark .mobile-bottom-dock {
+  box-shadow:
+    0 20px 48px -10px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.20);
 }
 
 /* ===== Living Crystalline Aurora Canvas (Glacial Sky, Seafoam Mint, Warm Sunlit Mist — Zero Purple) ===== */

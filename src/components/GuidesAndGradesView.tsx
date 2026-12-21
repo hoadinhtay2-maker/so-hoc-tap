@@ -263,7 +263,7 @@ export function GuidesAndGradesView({
   return (
     <div className="space-y-6">
       {/* Pinned Resources Section */}
-      <section className="glass-surface p-5 sm:p-6">
+      <section className="glass-surface p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-500/14 text-blue-800 dark:text-sky-300">

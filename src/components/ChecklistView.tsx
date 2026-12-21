@@ -378,7 +378,7 @@ export function ChecklistView({
   return (
     <div className="space-y-5">
       {/* Top Progress + Todoist-style Quick Add Bar */}
-      <section className="glass-surface p-5">
+      <section className="glass-surface p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">
@@ -504,16 +504,16 @@ export function ChecklistView({
       {/* Main 2-Column Workspace: Checklist (Left) + Quick Notes Scratchpad (Right) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* LEFT: Smart Lists & Checklist */}
-        <section className="glass-surface p-5 lg:col-span-8">
+        <section className="glass-surface p-4 sm:p-5 lg:col-span-8">
           {/* Smart Lists Switcher + Search/Filter */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="glass-rail flex flex-wrap items-center gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+            <div className="glass-rail no-scrollbar flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto sm:flex-wrap">
               {smartTabs.map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => setSmartFilter(t.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition ${
                     smartFilter === t.id
                       ? 'seg-active'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -870,7 +870,7 @@ export function ChecklistView({
         </section>
 
         {/* RIGHT: Quick Notes Scratchpad (Apple Notes / Google Keep style + 1-click Convert to Checklist) */}
-        <section className="glass-surface flex flex-col p-5 lg:col-span-4">
+        <section className="glass-surface flex flex-col p-4 sm:p-5 lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <NotebookPen size={18} className="text-blue-700 dark:text-sky-400" />

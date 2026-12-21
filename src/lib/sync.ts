@@ -6,6 +6,8 @@ export interface SyncResult {
   message: string;
   data?: Partial<AppState>;
   syncedAt?: string;
+  cloudUpdatedAt?: string | null;
+  hasCloudData?: boolean;
 }
 
 export async function pullFromAppsScript(url: string): Promise<SyncResult> {
@@ -33,11 +35,19 @@ export async function pullFromAppsScript(url: string): Promise<SyncResult> {
     const lessons: Lesson[] | undefined = Array.isArray(json.lessons)
       ? json.lessons.map((l: Lesson) => normalizeLesson(l))
       : undefined;
+    const cloudUpdatedAt: string | null =
+      typeof json.updatedAt === 'string' && json.updatedAt.trim() ? json.updatedAt.trim() : null;
+    const hasCloudData = Boolean(
+      cloudUpdatedAt || json.currentSemester || (lessons && lessons.length > 0)
+    );
 
     return {
       ok: true,
+      hasCloudData,
+      cloudUpdatedAt,
       message: `Đã tải dữ liệu từ Google Sheet (${lessons?.length ?? 0} bài học).`,
       data: {
+        ...(cloudUpdatedAt ? { updatedAt: cloudUpdatedAt } : {}),
         ...(lessons ? { lessons } : {}),
         ...(json.currentSemester ? { currentSemester: json.currentSemester } : {}),
         ...(Array.isArray(json.archivedSemesters)
@@ -68,9 +78,10 @@ export async function pushToAppsScript(url: string, state: AppState): Promise<Sy
   }
 
   try {
+    const stamp = state.updatedAt || new Date().toISOString();
     const payload = {
       action: 'push',
-      updatedAt: new Date().toISOString(),
+      updatedAt: stamp,
       currentSemester: state.currentSemester,
       archivedSemesters: state.archivedSemesters,
       lessons: state.lessons,
@@ -103,6 +114,7 @@ export async function pushToAppsScript(url: string, state: AppState): Promise<Sy
 
     return {
       ok: true,
+      cloudUpdatedAt: typeof json.updatedAt === 'string' ? json.updatedAt : stamp,
       message: `Đã đồng bộ ${state.lessons.length} bài học lên Google Sheet thành công.`,
       syncedAt: new Date().toISOString(),
     };

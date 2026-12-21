@@ -489,7 +489,7 @@ export function DashboardView({
   return (
     <div className="space-y-6">
       {/* GRAND SCENIC LIQUID GLASS HERO BANNER */}
-      <section className="hero-scenic-card flex min-h-[340px] flex-col justify-between md:min-h-[368px]">
+      <section className="hero-scenic-card flex min-h-[290px] flex-col justify-between sm:min-h-[340px] md:min-h-[368px]">
         {/* Background Cover Image */}
         <img
           src={heroCoverUrl || './hero-bg.jpg'}
@@ -517,7 +517,7 @@ export function DashboardView({
         />
 
         {/* Top & Main Editorial Content */}
-        <div className="relative z-10 flex flex-1 flex-col justify-between p-6 sm:p-8">
+        <div className="relative z-10 flex flex-1 flex-col justify-between p-4 sm:p-8">
           {/* Top Utility Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -567,9 +567,9 @@ export function DashboardView({
           </div>
 
           {/* Center Split: Headline + Daily Quote | Smart Study Suggestion */}
-          <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="mt-5 flex flex-col gap-5 sm:mt-6 sm:gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+              <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
                 Mỗi bài học, một bước tiến vững chắc.
               </h1>
 
@@ -687,7 +687,7 @@ export function DashboardView({
         </div>
 
         {/* BOTTOM LIVE "NEXT UP FROM GOOGLE CALENDAR" RIBBON */}
-        <div className="hero-nextup-bar relative z-10 px-6 py-3.5 sm:px-8">
+        <div className="hero-nextup-bar relative z-10 px-4 py-3 sm:px-8 sm:py-3.5">
           {nextUpEvent ? (
             (() => {
               const countdown = formatCountdownToEvent(nextUpEvent, now);
@@ -708,7 +708,7 @@ export function DashboardView({
                       {badge.label}
                     </span>
 
-                    <span className="truncate text-sm font-extrabold text-white">
+                    <span className="line-clamp-2 text-sm font-extrabold text-white sm:truncate">
                       {nextUpEvent.title}
                     </span>
 
@@ -798,146 +798,146 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* 4 COMPACT KPI LIQUID GLASS CARDS */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* 4 COMPACT KPI LIQUID GLASS CARDS (2x2 on phones, 4 cols on xl desktop) */}
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {/* KPI 1 */}
-        <article className="glass-surface glass-interactive p-5">
-          <div className="flex items-center justify-between">
+        <article className="glass-surface glass-interactive p-3.5 sm:p-5">
+          <div className="flex items-center justify-between gap-1.5">
             <span className="text-xs font-semibold text-[var(--text-secondary)]">
               Hoàn thành học kỳ
             </span>
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">
-              <CheckCircle2 size={20} />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-800 sm:h-10 sm:w-10 sm:rounded-2xl dark:text-emerald-300">
+              <CheckCircle2 size={18} />
             </span>
           </div>
-          <div className="mt-3 flex items-baseline gap-1.5">
-            <span className="text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+          <div className="mt-2.5 flex flex-wrap items-baseline gap-1 sm:mt-3 sm:gap-1.5">
+            <span className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-3xl">
               {stats.completed.toString().padStart(2, '0')}
             </span>
-            <span className="text-sm font-medium text-[var(--text-muted)]">
+            <span className="text-xs font-medium text-[var(--text-muted)] sm:text-sm">
               / {stats.total} bài
             </span>
-            <span className="ml-auto rounded-full bg-emerald-500/16 px-2.5 py-0.5 text-xs font-bold text-emerald-900 dark:text-emerald-200">
+            <span className="ml-auto rounded-full bg-emerald-500/16 px-2 py-0.5 text-xs font-bold text-emerald-900 sm:px-2.5 dark:text-emerald-200">
               {stats.completionPct}%
             </span>
           </div>
-          <div className="liquid-progress-track mt-3">
+          <div className="liquid-progress-track mt-2.5 sm:mt-3">
             <div className="liquid-progress-fill" style={{ width: `${stats.completionPct}%` }} />
           </div>
-          <div className="mt-2.5 flex items-center justify-between text-xs text-[var(--text-muted)]">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-xs text-[var(--text-muted)] sm:mt-2.5">
             <span>Còn {stats.total - stats.completed} bài</span>
             <span>Mục tiêu {goals.semesterTargetPercent}%</span>
           </div>
         </article>
 
         {/* KPI 2 */}
-        <article className="glass-surface glass-interactive p-5">
-          <div className="flex items-center justify-between">
+        <article className="glass-surface glass-interactive p-3.5 sm:p-5">
+          <div className="flex items-center justify-between gap-1.5">
             <span className="text-xs font-semibold text-[var(--text-secondary)]">
-              Ôn tập ngắt quãng (SRS)
+              Ôn tập SRS
             </span>
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-500/16 text-amber-800 dark:text-amber-300">
-              <BrainCircuit size={20} />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/16 text-amber-800 sm:h-10 sm:w-10 sm:rounded-2xl dark:text-amber-300">
+              <BrainCircuit size={18} />
             </span>
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold tracking-tight text-amber-800 dark:text-amber-300">
+          <div className="mt-2.5 flex flex-wrap items-baseline gap-1.5 sm:mt-3 sm:gap-2">
+            <span className="text-2xl font-extrabold tracking-tight text-amber-800 sm:text-3xl dark:text-amber-300">
               {stats.srsQueue.length.toString().padStart(2, '0')}
             </span>
             <span className="text-xs font-medium text-[var(--text-muted)]">
-              bài đến hạn hôm nay
+              bài hôm nay
             </span>
           </div>
-          <div className="mt-3 flex items-center justify-between text-xs text-[var(--text-muted)]">
-            <span>Quá mốc 7 ngày: {stats.overdue.length} bài</span>
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 text-xs text-[var(--text-muted)] sm:mt-3">
+            <span>Quá 7d: {stats.overdue.length} bài</span>
             <button
               type="button"
               onClick={() => onJumpToTab('lessons')}
-              className="inline-flex items-center gap-1 font-bold text-blue-800 hover:underline dark:text-sky-300"
+              className="inline-flex items-center gap-0.5 font-bold text-blue-800 hover:underline dark:text-sky-300"
             >
-              Xem kho bài
-              <ArrowUpRight size={13} />
+              Kho bài
+              <ArrowUpRight size={12} />
             </button>
           </div>
         </article>
 
         {/* KPI 3 */}
-        <article className="glass-surface glass-interactive p-5">
-          <div className="flex items-center justify-between">
+        <article className="glass-surface glass-interactive p-3.5 sm:p-5">
+          <div className="flex items-center justify-between gap-1.5">
             <span className="text-xs font-semibold text-[var(--text-secondary)]">
-              Chuỗi ngày học (Streak)
+              Chuỗi Streak
             </span>
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-rose-500/14 text-rose-800 dark:text-rose-300">
-              <Flame size={20} />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-500/14 text-rose-800 sm:h-10 sm:w-10 sm:rounded-2xl dark:text-rose-300">
+              <Flame size={18} />
             </span>
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+          <div className="mt-2.5 flex flex-wrap items-baseline gap-1.5 sm:mt-3 sm:gap-2">
+            <span className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-3xl">
               {stats.streak.current}
             </span>
-            <span className="text-xs font-medium text-[var(--text-muted)]">ngày liên tiếp</span>
+            <span className="text-xs font-medium text-[var(--text-muted)]">ngày</span>
             <span className="ml-auto text-xs font-semibold text-[var(--text-muted)]">
-              Kỷ lục: {stats.streak.best}d
+              Max {stats.streak.best}d
             </span>
           </div>
-          <div className="mt-3 flex items-center justify-between gap-1">
+          <div className="mt-2.5 flex items-center gap-1 sm:mt-3">
             {streakDots.map((d) => (
-              <div key={d.iso} className="flex flex-col items-center gap-1" title={d.short}>
-                <span
-                  className={`h-2.5 w-6 rounded-full transition-all ${
-                    d.active
-                      ? 'bg-gradient-to-r from-amber-500 to-rose-600'
-                      : 'bg-slate-400/25'
-                  }`}
-                />
-              </div>
+              <span
+                key={d.iso}
+                title={d.short}
+                className={`h-2 flex-1 rounded-full transition-all sm:h-2.5 ${
+                  d.active
+                    ? 'bg-gradient-to-r from-amber-500 to-rose-600'
+                    : 'bg-slate-400/25'
+                }`}
+              />
             ))}
           </div>
           <div className="mt-2 text-xs text-[var(--text-muted)]">
-            7 ngày gần nhất · Tự cập nhật khi học
+            7 ngày gần nhất
           </div>
         </article>
 
         {/* KPI 4 */}
-        <article className="glass-surface glass-interactive p-5">
-          <div className="flex items-center justify-between">
+        <article className="glass-surface glass-interactive p-3.5 sm:p-5">
+          <div className="flex items-center justify-between gap-1.5">
             <span className="text-xs font-semibold text-[var(--text-secondary)]">
-              Tập trung Pomodoro
+              Pomodoro
             </span>
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-800 dark:text-sky-300">
-              <Timer size={20} />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-800 sm:h-10 sm:w-10 sm:rounded-2xl dark:text-sky-300">
+              <Timer size={18} />
             </span>
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+          <div className="mt-2.5 flex flex-wrap items-baseline gap-1 sm:mt-3 sm:gap-1.5">
+            <span className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-3xl">
               {stats.minutesThisWeek}
             </span>
             <span className="text-xs font-medium text-[var(--text-muted)]">
-              / {goals.weeklyMinutesTarget} phút tuần này
+              / {goals.weeklyMinutesTarget}p tuần
             </span>
           </div>
-          <div className="mt-3 flex items-center justify-between">
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 sm:mt-3">
             <span className="text-xs text-[var(--text-muted)]">
-              Tổng: {stats.totalMinutes} phút
+              Tổng {stats.totalMinutes}p
             </span>
             <button
               type="button"
               onClick={() => onStartPomodoroForLesson(stats.nextLesson)}
-              className="inline-flex items-center gap-1 rounded-full bg-sky-500/16 px-3 py-1 text-xs font-bold text-sky-900 transition hover:bg-sky-500/26 dark:text-sky-200"
+              className="inline-flex items-center gap-1 rounded-full bg-sky-500/16 px-2.5 py-1 text-xs font-bold text-sky-900 transition hover:bg-sky-500/26 sm:px-3 dark:text-sky-200"
             >
-              <Play size={12} />
-              Bắt đầu 25p
+              <Play size={11} />
+              25p
             </button>
           </div>
         </article>
       </section>
 
-      {/* DASHBOARD PAGINATION CONTROL BAR (Clean tabs + floating edge arrows on scroll) */}
+      {/* DASHBOARD PAGINATION CONTROL BAR (Swipeable rail on mobile + floating edge arrows on md+) */}
       <section
         ref={pagerRef}
-        className="glass-surface flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
+        className="glass-surface flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 sm:gap-3 sm:px-5 sm:py-3"
       >
-        <div className="glass-rail flex flex-wrap items-center gap-1">
+        <div className="glass-rail no-scrollbar flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto sm:flex-wrap">
           {dashboardPages.map((p) => {
             const Icon = p.icon;
             const active = !showAllPages && pageIdx === p.id;
@@ -949,7 +949,7 @@ export function DashboardView({
                   setShowAllPages(false);
                   setPageIdx(p.id);
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition sm:px-3.5 ${
                   active
                     ? 'seg-active'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -962,11 +962,29 @@ export function DashboardView({
           })}
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end sm:gap-2.5">
           {!showAllPages && (
-            <span className="text-xs font-bold text-[var(--text-secondary)]">
-              Trang {pageIdx + 1} / 3
-            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={prevPage}
+                className="btn-liquid-glass !h-8 !w-8 !p-0 md:hidden"
+                aria-label="Trang trước"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <span className="text-xs font-bold text-[var(--text-secondary)]">
+                Trang {pageIdx + 1} / 3
+              </span>
+              <button
+                type="button"
+                onClick={nextPage}
+                className="btn-liquid-glass !h-8 !w-8 !p-0 md:hidden"
+                aria-label="Trang sau"
+              >
+                <ChevronRight size={15} />
+              </button>
+            </div>
           )}
 
           <button
@@ -985,12 +1003,12 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* FLOATING LIQUID GLASS EDGE ARROWS (Hidden at top of page, revealed smoothly on scroll down) */}
+      {/* FLOATING LIQUID GLASS EDGE ARROWS (Desktop/Tablet only so they never cover mobile cards) */}
       {!showAllPages && (
         <>
           <div
             aria-hidden={!showEdgeArrows}
-            className={`group fixed top-1/2 right-3 z-30 -translate-y-1/2 transition-all duration-300 ease-out sm:right-4 ${
+            className={`group fixed top-1/2 right-4 z-30 hidden -translate-y-1/2 transition-all duration-300 ease-out md:block ${
               showEdgeArrows
                 ? 'pointer-events-auto translate-x-0 scale-100 opacity-100'
                 : 'pointer-events-none translate-x-6 scale-90 opacity-0'
@@ -1015,7 +1033,7 @@ export function DashboardView({
 
           <div
             aria-hidden={!showEdgeArrows}
-            className={`group fixed top-1/2 left-3 z-30 -translate-y-1/2 transition-all duration-300 ease-out sm:left-4 ${
+            className={`group fixed top-1/2 left-4 z-30 hidden -translate-y-1/2 transition-all duration-300 ease-out md:block ${
               showEdgeArrows
                 ? 'pointer-events-auto translate-x-0 scale-100 opacity-100'
                 : 'pointer-events-none -translate-x-6 scale-90 opacity-0'

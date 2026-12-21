@@ -184,6 +184,7 @@ export function CalendarView({
   const [selectedDate, setSelectedDate] = useState(today);
   const [showAddForm, setShowAddForm] = useState(openAddEventInitially);
   const [weekSubjectFilter, setWeekSubjectFilter] = useState<string | null>(null);
+  const [mobileWeekDay, setMobileWeekDay] = useState<'all' | string>('all');
 
   // Google Calendar Apps Script Sync feedback
   const [syncMsg, setSyncMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -652,9 +653,9 @@ export function CalendarView({
         )}
       </section>
 
-      {/* VIEW 1: Weekly University Timetable Grid */}
+      {/* VIEW 1: Weekly University Timetable (Mobile Day-Strip Agenda + Spacious Desktop Grid) */}
       {viewMode === 'week' ? (
-        <section className="glass-surface overflow-hidden p-5 sm:p-6">
+        <section className="glass-surface overflow-hidden p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-extrabold text-[var(--text-primary)]">
@@ -670,6 +671,7 @@ export function CalendarView({
                 type="button"
                 onClick={() => {
                   setWeekSubjectFilter(null);
+                  setMobileWeekDay('all');
                   setWeekMonday(pickInitialWeekMonday(events, today));
                 }}
                 className="btn-liquid-glass !px-3 !py-1.5 !text-xs"
@@ -678,7 +680,10 @@ export function CalendarView({
               </button>
               <button
                 type="button"
-                onClick={() => setWeekMonday((w) => addDaysISO(w, -7))}
+                onClick={() => {
+                  setMobileWeekDay('all');
+                  setWeekMonday((w) => addDaysISO(w, -7));
+                }}
                 className="btn-liquid-glass !h-8 !w-8 !p-0"
                 aria-label="Tuần trước"
               >
@@ -686,7 +691,10 @@ export function CalendarView({
               </button>
               <button
                 type="button"
-                onClick={() => setWeekMonday((w) => addDaysISO(w, 7))}
+                onClick={() => {
+                  setMobileWeekDay('all');
+                  setWeekMonday((w) => addDaysISO(w, 7));
+                }}
                 className="btn-liquid-glass !h-8 !w-8 !p-0"
                 aria-label="Tuần sau"
               >
@@ -695,9 +703,9 @@ export function CalendarView({
             </div>
           </div>
 
-          {/* Interactive Subject Color Legend Strip */}
+          {/* Interactive Subject Color Legend Strip (Horizontal swipeable on mobile) */}
           {weekSubjects.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-2">
+            <div className="no-scrollbar mt-4 flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible">
               {weekSubjects.map(({ subject: sub, theme }) => {
                 const active = weekSubjectFilter === sub;
                 const dimmed = weekSubjectFilter !== null && !active;
@@ -706,7 +714,7 @@ export function CalendarView({
                     key={sub}
                     type="button"
                     onClick={() => setWeekSubjectFilter((cur) => (cur === sub ? null : sub))}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
+                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold transition ${
                       theme.pill
                     } ${active ? 'ring-2 ring-blue-600/60' : ''} ${dimmed ? 'opacity-45 hover:opacity-80' : ''}`}
                     title={active ? 'Bấm để hiện lại tất cả các môn' : `Chỉ nổi bật môn ${sub}`}
@@ -721,7 +729,7 @@ export function CalendarView({
                 <button
                   type="button"
                   onClick={() => setWeekSubjectFilter(null)}
-                  className="inline-flex items-center gap-1 rounded-full bg-black/6 px-2.5 py-1 text-xs font-bold text-[var(--text-secondary)] hover:bg-black/10 dark:bg-white/10"
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-black/6 px-2.5 py-1 text-xs font-bold text-[var(--text-secondary)] hover:bg-black/10 dark:bg-white/10"
                 >
                   <X size={12} />
                   Hiện tất cả
@@ -730,7 +738,192 @@ export function CalendarView({
             </div>
           )}
 
-          <div className="mt-5 overflow-x-auto">
+          {/* MOBILE WEEKLY AGENDA VIEW (< md): 7-Day Strip + Readable Full-Width Cards (Zero horizontal scroll!) */}
+          <div className="mt-4 md:hidden">
+            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-2">
+              <button
+                type="button"
+                onClick={() => setMobileWeekDay('all')}
+                className={`shrink-0 rounded-2xl px-3 py-2 text-xs font-bold transition ${
+                  mobileWeekDay === 'all'
+                    ? 'bg-blue-700 text-white'
+                    : 'bg-black/[0.04] text-[var(--text-secondary)] dark:bg-white/[0.06]'
+                }`}
+              >
+                Cả tuần
+              </button>
+              {weekDays.map((day, i) => {
+                const dayEvents = (dayMap.get(day.iso)?.events || []).filter(
+                  (ev) => !weekSubjectFilter || (ev.subject || ev.title) === weekSubjectFilter
+                );
+                const selected = mobileWeekDay === day.iso;
+                const dayNum = day.iso.slice(8, 10);
+                return (
+                  <button
+                    key={day.iso}
+                    type="button"
+                    onClick={() => setMobileWeekDay(selected ? 'all' : day.iso)}
+                    className={`flex min-w-[50px] shrink-0 flex-col items-center rounded-2xl px-2 py-1.5 text-xs font-bold transition ${
+                      selected
+                        ? 'bg-blue-700 text-white'
+                        : day.isToday
+                        ? 'bg-sky-500/18 text-blue-900 ring-1 ring-sky-600/40 dark:text-sky-100'
+                        : 'bg-black/[0.04] text-[var(--text-secondary)] dark:bg-white/[0.06]'
+                    }`}
+                  >
+                    <span>{WEEKDAYS_SHORT[i]}</span>
+                    <span className="mt-0.5 text-sm font-extrabold">{dayNum}</span>
+                    <span
+                      className={`mt-0.5 h-1.5 w-1.5 rounded-full ${
+                        dayEvents.length > 0
+                          ? selected
+                            ? 'bg-white'
+                            : 'bg-emerald-600'
+                          : 'bg-transparent'
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-2 divide-y divide-[var(--glass-border-subtle)]">
+              {(() => {
+                const daysToShow = weekDays
+                  .filter((d) => mobileWeekDay === 'all' || d.iso === mobileWeekDay)
+                  .map((d) => ({
+                    ...d,
+                    items: (dayMap.get(d.iso)?.events || []).filter(
+                      (ev) => !weekSubjectFilter || (ev.subject || ev.title) === weekSubjectFilter
+                    ),
+                  }))
+                  .filter((d) => mobileWeekDay !== 'all' || d.items.length > 0);
+
+                if (daysToShow.length === 0) {
+                  return (
+                    <div className="py-8 text-center text-xs text-[var(--text-muted)]">
+                      Tuần này hiện chưa có buổi học nào. Bấm mũi tên <strong>&lt; / &gt;</strong> để xem tuần khác hoặc bấm <strong>+ Thêm lịch</strong>.
+                    </div>
+                  );
+                }
+
+                return daysToShow.map((day) => (
+                  <div key={day.iso} className="py-3 first:pt-1">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span
+                        className={`text-xs font-extrabold ${
+                          day.isToday
+                            ? 'text-blue-800 dark:text-sky-300'
+                            : 'text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {day.label} · {day.shortDate}
+                        {day.isToday ? ' (Hôm nay)' : ''}
+                      </span>
+                      <span className="rounded-full bg-black/6 px-2 py-0.5 text-xs font-bold text-[var(--text-secondary)] dark:bg-white/10">
+                        {day.items.length} buổi
+                      </span>
+                    </div>
+
+                    {day.items.length === 0 ? (
+                      <p className="text-xs text-[var(--text-muted)]">Ngày này không có lịch học.</p>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {day.items.map((ev) => {
+                          const subjectTheme = getSubjectColorTheme(ev.subject, ev.title);
+                          const slotName =
+                            getSessionSlot(ev.time) === 'morning'
+                              ? 'Sáng'
+                              : getSessionSlot(ev.time) === 'afternoon'
+                              ? 'Chiều'
+                              : 'Tối';
+                          return (
+                            <div key={ev.id} className={`rounded-xl p-3 ${subjectTheme.tint}`}>
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex min-w-0 items-start gap-2">
+                                  <SubjectIcon
+                                    subject={ev.subject || ev.title}
+                                    size={15}
+                                    className={`mt-0.5 shrink-0 ${subjectTheme.accentText}`}
+                                  />
+                                  <div className="min-w-0">
+                                    <div className="text-sm font-extrabold leading-snug text-[var(--text-primary)]">
+                                      {ev.title}
+                                    </div>
+                                    {ev.courseCode && (
+                                      <div className="mt-0.5 text-xs font-medium text-[var(--text-muted)]">
+                                        {ev.courseCode}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                                <span className="shrink-0 rounded-full bg-white/70 px-2 py-0.5 text-xs font-bold text-[var(--text-secondary)] dark:bg-black/25">
+                                  {slotName}
+                                </span>
+                              </div>
+
+                              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-[var(--text-secondary)]">
+                                <span className="inline-flex items-center gap-1">
+                                  <Clock3 size={12} />
+                                  {ev.time || '07:30'}
+                                  {ev.endTime ? `–${ev.endTime}` : ''}
+                                  {ev.period ? ` · ${ev.period}` : ''}
+                                </span>
+                                {ev.location && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 font-bold ${subjectTheme.accentText}`}
+                                  >
+                                    <MapPin size={12} />
+                                    Phòng {ev.location}
+                                  </span>
+                                )}
+                              </div>
+
+                              {ev.instructor && (
+                                <div className="mt-1 flex items-center gap-1 text-xs text-[var(--text-muted)]">
+                                  <UserRound size={12} className="shrink-0" />
+                                  <span>{ev.instructor}</span>
+                                </div>
+                              )}
+
+                              {ev.note && !ev.note.startsWith('Lịch học lý thuyết') && (
+                                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                                  {ev.note}
+                                </p>
+                              )}
+
+                              <div className="mt-2 flex items-center justify-between gap-2 border-t border-black/8 pt-2 dark:border-white/10">
+                                <a
+                                  href={ev.gcalLink || buildGoogleCalendarAddUrl(ev)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className={`inline-flex items-center gap-1 text-xs font-bold hover:underline ${subjectTheme.accentText}`}
+                                >
+                                  Mở trên Google Calendar
+                                  <ArrowUpRight size={12} />
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteEvent(ev.id)}
+                                  className="rounded-lg p-1 text-[var(--text-muted)] hover:text-rose-700"
+                                  title="Xóa buổi học này"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ));
+              })()}
+            </div>
+          </div>
+
+          {/* DESKTOP SPACIOUS WEEKLY TIMETABLE GRID (md+ — preserved intact!) */}
+          <div className="mt-5 hidden overflow-x-auto md:block">
             <table className="w-full min-w-[960px] border-collapse text-left">
               <thead>
                 <tr className="border-y border-[var(--glass-border-subtle)] bg-sky-500/8">
@@ -938,15 +1131,15 @@ export function CalendarView({
               </span>
             </div>
 
-            <div className="mt-4 grid grid-cols-7 gap-1.5 text-center">
+            <div className="mt-4 grid grid-cols-7 gap-1 text-center sm:gap-1.5">
               {WEEKDAYS_SHORT.map((w) => (
-                <div key={w} className="py-1.5 text-xs font-bold text-[var(--text-muted)]">
+                <div key={w} className="py-1 text-xs font-bold text-[var(--text-muted)] sm:py-1.5">
                   {w}
                 </div>
               ))}
               {calendarCells.map((cell, idx) => {
                 if (!cell.iso) {
-                  return <div key={idx} className="h-16 rounded-2xl sm:h-20" />;
+                  return <div key={idx} className="h-14 rounded-xl sm:h-20 sm:rounded-2xl" />;
                 }
                 const info = dayMap.get(cell.iso);
                 const isToday = cell.iso === today;
@@ -959,7 +1152,7 @@ export function CalendarView({
                     key={cell.iso}
                     type="button"
                     onClick={() => setSelectedDate(cell.iso!)}
-                    className={`flex h-16 flex-col items-start justify-between rounded-2xl p-2 text-left transition sm:h-20 ${
+                    className={`flex h-14 flex-col items-start justify-between rounded-xl p-1.5 text-left transition sm:h-20 sm:rounded-2xl sm:p-2 ${
                       isSelected
                         ? 'bg-blue-600/16 ring-2 ring-blue-600/70'
                         : isToday

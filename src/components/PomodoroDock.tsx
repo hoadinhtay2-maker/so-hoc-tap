@@ -103,26 +103,26 @@ export function PomodoroDock({
 
   if (!expanded) {
     return (
-      <div className="fixed right-5 bottom-5 z-40">
+      <div className="fixed right-3 bottom-24 z-30 md:right-5 md:bottom-5 md:z-40">
         <button
           type="button"
           onClick={() => onExpandedChange(true)}
-          className="glass-pill glass-refract flex items-center gap-3 px-4 py-2.5 text-left transition hover:-translate-y-0.5"
+          className="glass-pill glass-refract flex items-center gap-2 px-3 py-2 text-left transition hover:-translate-y-0.5 sm:gap-3 sm:px-4 sm:py-2.5"
         >
           <span
-            className={`flex h-9 w-9 items-center justify-center rounded-full ${
+            className={`flex h-8 w-8 items-center justify-center rounded-full sm:h-9 sm:w-9 ${
               running
                 ? 'bg-gradient-to-br from-blue-700 to-sky-600 text-white'
                 : 'bg-sky-500/15 text-sky-800 dark:text-sky-300'
             }`}
           >
-            {phase === 'focus' ? <Timer size={18} /> : <Coffee size={18} />}
+            {phase === 'focus' ? <Timer size={16} /> : <Coffee size={16} />}
           </span>
           <div>
             <div className="font-mono text-sm font-extrabold tracking-tight text-[var(--text-primary)]">
               {mins}:{secs}
             </div>
-            <div className="max-w-[140px] truncate text-xs font-medium text-[var(--text-muted)]">
+            <div className="hidden max-w-[140px] truncate text-xs font-medium text-[var(--text-muted)] sm:block">
               {running ? activeLesson?.title || 'Đang tập trung...' : 'Pomodoro Focus'}
             </div>
           </div>
@@ -136,7 +136,7 @@ export function PomodoroDock({
   const offset = circ - (progressPct / 100) * circ;
 
   return (
-    <div className="fixed right-4 bottom-4 z-40 w-[335px] max-w-[calc(100vw-32px)]">
+    <div className="fixed right-3 bottom-24 left-3 z-50 sm:left-auto sm:w-[335px] md:right-4 md:bottom-4 md:z-40">
       <div className="glass-strong glass-refract animate-pop-in p-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">

@@ -151,6 +151,7 @@ export interface SyncConfig {
 
 export interface AppState {
   version: number;
+  updatedAt?: string;
   appliedSyncBatches?: string[];
   currentSemester: SemesterMeta;
   archivedSemesters: ArchivedSemester[];

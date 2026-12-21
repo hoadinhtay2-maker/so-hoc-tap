@@ -141,14 +141,26 @@ function writeLessonsToSheet(ss, lessons) {
   sheet.setFrozenRows(1);
 }
 
+const JSON_CHUNK_SIZE = 40000;
+
 function readExtraState(ss) {
   if (!ss) return {};
   const sheet = ss.getSheetByName(STATE_SHEET_NAME);
   if (!sheet || sheet.getLastRow() < 1) return {};
-  const raw = sheet.getRange(1, 1).getValue();
+  const lastRow = sheet.getLastRow();
+  const colA = sheet.getRange(1, 1, lastRow, 1).getValues();
+  const parts = [];
+  for (let i = 0; i < colA.length; i++) {
+    const val = String(colA[i][0] || '');
+    if (!val) continue;
+    // Skip legacy timestamp line previously stored in A2
+    if (i > 0 && val.indexOf('Cập nhật gần nhất:') === 0) continue;
+    parts.push(val);
+  }
+  const raw = parts.join('');
   if (!raw) return {};
   try {
-    return JSON.parse(String(raw));
+    return JSON.parse(raw);
   } catch (e) {
     return {};
   }
@@ -169,8 +181,17 @@ function writeExtraState(ss, payload) {
     todos: payload.todos || [],
     quickNotes: payload.quickNotes || [],
   };
-  sheet.getRange(1, 1).setValue(JSON.stringify(compact));
-  sheet.getRange(2, 1).setValue('Cập nhật gần nhất: ' + new Date().toLocaleString('vi-VN'));
+  const serialized = JSON.stringify(compact);
+  const rows = [];
+  for (let offset = 0; offset < serialized.length; offset += JSON_CHUNK_SIZE) {
+    rows.push([serialized.slice(offset, offset + JSON_CHUNK_SIZE)]);
+  }
+  if (rows.length === 0) rows.push(['{}']);
+
+  sheet.clearContents();
+  sheet.getRange(1, 1, rows.length, 1).setValues(rows);
+  sheet.getRange(1, 2).setValue('Cập nhật gần nhất: ' + new Date().toLocaleString('vi-VN'));
+  sheet.getRange(2, 2).setValue('Kích thước JSON: ' + serialized.length + ' ký tự (' + rows.length + ' khối)');
 }
 
 /* ===== Smart Google Calendar Parsing & 2-Way Sync ===== */

@@ -378,11 +378,11 @@ export function LessonsView({
           </div>
         </div>
 
-        {/* Status Pills */}
-        <div className="mt-3.5 flex flex-wrap items-center gap-2">
-          <span className="mr-1 inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)]">
+        {/* Status Pills (Horizontal scroll on phones, wrap cleanly on desktop) */}
+        <div className="no-scrollbar mt-3.5 flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible">
+          <span className="mr-1 inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[var(--text-muted)]">
             <ListFilter size={13} />
-            Lọc nhanh:
+            Lọc:
           </span>
           {(
             [
@@ -398,7 +398,7 @@ export function LessonsView({
               key={item.key}
               type="button"
               onClick={() => setStatusFilter(item.key)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 statusFilter === item.key
                   ? 'seg-active'
                   : 'bg-black/5 text-[var(--text-secondary)] hover:bg-black/8 hover:text-[var(--text-primary)] dark:bg-white/6 dark:hover:bg-white/10'
@@ -459,7 +459,7 @@ export function LessonsView({
             return (
               <div key={group.name}>
                 {/* Collapsible Subject Header Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-white/45 dark:hover:bg-white/5">
+                <div className="flex items-center justify-between gap-2 px-3.5 py-3 transition-colors hover:bg-white/45 sm:gap-3 sm:px-5 sm:py-3.5 dark:hover:bg-white/5">
                   <button
                     type="button"
                     onClick={() => toggleGroup(group.name)}
@@ -525,10 +525,103 @@ export function LessonsView({
                   </button>
                 </div>
 
-                {/* Expanded Subject Lessons Sub-table */}
+                {/* Expanded Subject Lessons: Mobile Card List (< md) + Desktop Table (md+) */}
                 {expanded && (
                   <div className="animate-pop-in border-t border-[var(--glass-border-subtle)] bg-white/25 dark:bg-white/[0.02]">
-                    <div className="overflow-x-auto">
+                    {/* Mobile Clean Vertical Rows (Zero horizontal scrolling!) */}
+                    <div className="divide-y divide-[var(--glass-border-subtle)] md:hidden">
+                      {group.items.map((l) => {
+                        const due7 = classicDeadline7d(l);
+                        const overdue = isLessonOverdue(l, today);
+                        const dueSRS = isDueForSRSReview(l, today);
+                        const nextRev = getEffectiveReviewDate(l);
+                        return (
+                          <div key={l.id} className="space-y-2.5 px-3.5 py-3">
+                            <div className="flex items-start justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => onOpenLesson(l)}
+                                className="min-w-0 flex-1 text-left text-sm font-bold leading-snug whitespace-pre-line text-[var(--text-primary)]"
+                              >
+                                {l.title}
+                              </button>
+                              <span
+                                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${
+                                  l.status === 'Finish'
+                                    ? 'bg-emerald-500/16 text-emerald-900 dark:text-emerald-200'
+                                    : l.status === 'Đang học'
+                                    ? 'bg-blue-500/16 text-blue-900 dark:text-sky-200'
+                                    : 'bg-amber-500/18 text-amber-900 dark:text-amber-200'
+                                }`}
+                              >
+                                {l.status === 'Finish' && <Check size={12} />}
+                                {statusLabel(l.status)}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2.5">
+                              <div className="liquid-progress-track !h-2 flex-1">
+                                <div
+                                  className="liquid-progress-fill"
+                                  style={{ width: `${l.progress}%` }}
+                                />
+                              </div>
+                              <span className="w-9 text-right text-xs font-bold text-[var(--text-secondary)]">
+                                {l.progress}%
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <span
+                                className={`font-medium ${
+                                  overdue || dueSRS
+                                    ? 'font-bold text-amber-800 dark:text-amber-300'
+                                    : 'text-[var(--text-muted)]'
+                                }`}
+                              >
+                                Ôn: {nextRev ? formatDateVN(nextRev) : due7 ? formatDateVN(due7) : 'Chưa đặt'}
+                              </span>
+
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => onQuickSaveLesson({ ...l, docs: !l.docs })}
+                                  className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition ${
+                                    l.docs
+                                      ? 'border-emerald-600/35 bg-emerald-500/18 text-emerald-800 dark:text-emerald-200'
+                                      : 'border-[var(--glass-border-subtle)] bg-white/40 text-[var(--text-muted)] dark:bg-white/5'
+                                  }`}
+                                >
+                                  <FileCheck2 size={13} />
+                                  Docs
+                                </button>
+                                {dueSRS && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onReviewDone(l)}
+                                    className="inline-flex h-8 items-center gap-1 rounded-full bg-emerald-500/16 px-2.5 text-xs font-bold text-emerald-900 dark:text-emerald-200"
+                                  >
+                                    <BrainCircuit size={13} />
+                                    Ôn ✓
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => onStartPomodoroForLesson(l)}
+                                  className="btn-liquid-glass !h-8 !px-2.5 !py-0 !text-xs"
+                                >
+                                  <Play size={12} />
+                                  Focus
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Table (md+) */}
+                    <div className="hidden overflow-x-auto md:block">
                       <table className="w-full min-w-[820px] border-collapse text-left">
                         <thead>
                           <tr className="border-b border-[var(--glass-border-subtle)] bg-black/[0.025] text-xs font-bold tracking-wide text-[var(--text-muted)] uppercase dark:bg-white/[0.03]">
@@ -685,8 +778,8 @@ export function LessonsView({
           </div>
         </section>
       ) : (
-        /* COMPACT SCROLLABLE KANBAN BOARD (Fixed column height + internal scrollbars, smaller cards!) */
-        <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        /* COMPACT SCROLLABLE KANBAN BOARD (Swipeable snap columns on phones, 3-col grid on desktop) */
+        <section className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible lg:pb-0">
           {kanbanColumns.map((col) => {
             const colLessons = filtered.filter((l) => l.status === col.status);
             return (
@@ -694,7 +787,7 @@ export function LessonsView({
                 key={col.status}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={() => handleDropColumn(col.status)}
-                className="flex flex-col"
+                className="flex w-[84vw] max-w-[340px] shrink-0 snap-center flex-col lg:w-auto lg:max-w-none"
               >
                 {/* Sticky Column Header */}
                 <div
