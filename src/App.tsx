@@ -874,7 +874,7 @@ export default function App() {
     icon: typeof LayoutDashboard;
     badge?: number;
   }> = [
-    { id: 'dashboard', label: 'Tổng quan', shortLabel: 'Tổng quan', icon: LayoutDashboard },
+    { id: 'dashboard', label: 'Tổng quan', shortLabel: 'Trang chủ', icon: LayoutDashboard },
     { id: 'lessons', label: 'Kho bài giảng', shortLabel: 'Bài học', icon: Library },
     {
       id: 'checklist',
@@ -884,7 +884,7 @@ export default function App() {
       badge: openTodoCount,
     },
     { id: 'calendar', label: 'Lịch & Thi', shortLabel: 'Lịch', icon: CalendarDays },
-    { id: 'guides', label: 'Cẩm nang & Điểm', shortLabel: 'Cẩm nang', icon: BookMarked },
+    { id: 'guides', label: 'Cẩm nang & Điểm', shortLabel: 'Sổ điểm', icon: BookMarked },
   ];
 
   return (
@@ -967,7 +967,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="btn-liquid-glass hidden shrink-0 whitespace-nowrap !px-2.5 !py-1.5 !text-xs 2xl:inline-flex"
+              className="btn-liquid-glass !hidden shrink-0 whitespace-nowrap !px-2.5 !py-1.5 !text-xs 2xl:!inline-flex"
               title="Tìm kiếm nhanh (Ctrl+K)"
             >
               <Command size={13} />
@@ -1085,7 +1085,7 @@ export default function App() {
                 if (item.id !== 'calendar') setCalendarOpenAdd(false);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 py-2 text-xs font-bold transition ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-[18px] px-0.5 py-2 text-xs font-bold tracking-tight transition ${
                 active
                   ? 'seg-active'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
