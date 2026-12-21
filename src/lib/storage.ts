@@ -646,6 +646,22 @@ export function loadAppState(): AppState {
     const parsed = JSON.parse(raw) as Partial<AppState>;
     const fallback = createDefaultState();
 
+    // Auto-upgrade untouched legacy v4 default HK1 browsers (e.g. phones opened before HK2 became default)
+    const isUntouchedLegacyHK1 =
+      (parsed.version ?? 0) < 5 &&
+      !parsed.updatedAt &&
+      !parsed.sync?.appsScriptUrl &&
+      (!parsed.archivedSemesters || parsed.archivedSemesters.length === 0) &&
+      parsed.currentSemester?.id === 'sem-y3-hk1-2026';
+
+    if (isUntouchedLegacyHK1) {
+      return {
+        ...fallback,
+        theme: parsed.theme === 'dark' ? 'dark' : 'light',
+        heroCoverUrl: typeof parsed.heroCoverUrl === 'string' ? parsed.heroCoverUrl : undefined,
+      };
+    }
+
     const applied = Array.isArray(parsed.appliedSyncBatches) ? [...parsed.appliedSyncBatches] : [];
     let mergedEvents = Array.isArray(parsed.events) ? [...parsed.events] : fallback.events;
     if (!applied.includes(SYNCED_TIMETABLE_BATCH_ID)) {

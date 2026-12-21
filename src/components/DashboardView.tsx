@@ -519,9 +519,9 @@ export function DashboardView({
         {/* Top & Main Editorial Content */}
         <div className="relative z-10 flex flex-1 flex-col justify-between p-4 sm:p-8">
           {/* Top Utility Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200/35 bg-sky-500/25 px-3.5 py-1 text-xs font-bold tracking-wide text-white uppercase backdrop-blur-md">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-200/35 bg-sky-500/25 px-3 py-1 text-xs font-bold tracking-wide text-white uppercase backdrop-blur-md sm:px-3.5">
                 <Sparkles size={13} />
                 {semesterLabel}
               </span>
@@ -529,14 +529,14 @@ export function DashboardView({
                 <button
                   type="button"
                   onClick={onOpenSemesterModal}
-                  className="hero-frosted-btn"
+                  className="hero-frosted-btn !px-3 !py-1"
                 >
                   Đóng gói học kỳ
                 </button>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span className="hidden text-xs font-semibold capitalize text-sky-100/95 sm:inline">
                 {todayDisplayVN}
               </span>
@@ -545,7 +545,7 @@ export function DashboardView({
                   <button
                     type="button"
                     onClick={() => coverFileRef.current?.click()}
-                    className="hero-frosted-btn"
+                    className="hero-frosted-btn !px-3 !py-1"
                     title="Tải ảnh nền cá nhân cho khung Hero"
                   >
                     <ImagePlus size={13} />
@@ -555,7 +555,7 @@ export function DashboardView({
                     <button
                       type="button"
                       onClick={() => onUpdateHeroCover(undefined)}
-                      className="hero-frosted-btn !px-2.5"
+                      className="hero-frosted-btn !px-2.5 !py-1"
                       title="Khôi phục ảnh nền mặc định"
                     >
                       <RotateCcw size={13} />
@@ -567,14 +567,14 @@ export function DashboardView({
           </div>
 
           {/* Center Split: Headline + Daily Quote | Smart Study Suggestion */}
-          <div className="mt-5 flex flex-col gap-5 sm:mt-6 sm:gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="mt-4 flex flex-col gap-4 sm:mt-6 sm:gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
+              <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl">
                 Mỗi bài học, một bước tiến vững chắc.
               </h1>
 
               {/* Daily Study Quote */}
-              <div className="mt-4 border-l-2 border-sky-300/85 pl-4">
+              <div className="mt-3 border-l-2 border-sky-300/85 pl-3.5 sm:mt-4 sm:pl-4">
                 <p className="text-sm leading-relaxed italic text-sky-50 sm:text-[15px]">
                   “{dailyQuote.text}”
                 </p>
@@ -595,7 +595,7 @@ export function DashboardView({
                 </div>
               </div>
 
-              <p className="mt-4 text-xs font-medium text-sky-100/95 sm:text-sm">
+              <p className="mt-3 text-xs font-medium text-sky-100/95 sm:mt-4 sm:text-sm">
                 {stats.total === 0 ? (
                   <>
                     Chào mừng bạn đến với học kỳ mới! Bấm <strong className="text-white">+ Thêm bài</strong> để
@@ -615,7 +615,7 @@ export function DashboardView({
             </div>
 
             {/* Right: Seamless Divided Next Lesson Suggestion */}
-            <div className="flex flex-col justify-between gap-3 border-t border-white/20 pt-5 lg:w-[350px] lg:shrink-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
+            <div className="flex flex-col justify-between gap-2.5 border-t border-white/20 pt-3.5 sm:gap-3 sm:pt-5 lg:w-[350px] lg:shrink-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
               <div className="flex items-center justify-between gap-2 text-xs font-bold tracking-wide text-sky-200 uppercase">
                 <span className="flex items-center gap-1.5">
                   <GraduationCap size={15} />
@@ -687,66 +687,77 @@ export function DashboardView({
         </div>
 
         {/* BOTTOM LIVE "NEXT UP FROM GOOGLE CALENDAR" RIBBON */}
-        <div className="hero-nextup-bar relative z-10 px-4 py-3 sm:px-8 sm:py-3.5">
+        <div className="hero-nextup-bar relative z-10 px-4 py-3.5 sm:px-8">
           {nextUpEvent ? (
             (() => {
               const countdown = formatCountdownToEvent(nextUpEvent, now);
               const badge = eventKindBadge(nextUpEvent.kind);
               return (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-2.5 py-1 text-xs font-bold text-emerald-100">
-                      <span
-                        className={`h-2 w-2 rounded-full ${
-                          countdown.isLive ? 'animate-pulse bg-emerald-300' : 'bg-sky-300'
-                        }`}
-                      />
-                      {countdown.label}
-                    </span>
-
-                    <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-bold text-sky-100">
-                      {badge.label}
-                    </span>
-
-                    <span className="line-clamp-2 text-sm font-extrabold text-white sm:truncate">
-                      {nextUpEvent.title}
-                    </span>
-
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-100/95">
-                      <Clock3 size={13} />
-                      {formatDateVN(nextUpEvent.date)}
-                      {nextUpEvent.time
-                        ? ` · ${nextUpEvent.time}${nextUpEvent.endTime ? `–${nextUpEvent.endTime}` : ''}`
-                        : ''}
-                    </span>
-
-                    {nextUpEvent.location && (
-                      <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-200">
-                        <MapPin size={13} />
-                        Phòng {nextUpEvent.location}
+                <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+                  {/* Full-width event info on mobile, inline flex on desktop */}
+                  <div className="min-w-0 flex-1 space-y-1.5 lg:flex lg:flex-wrap lg:items-center lg:gap-x-3 lg:gap-y-1.5 lg:space-y-0">
+                    {/* Row 1 (mobile): Countdown + Kind badges stay single-line! */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-400/20 px-2.5 py-1 text-xs font-bold text-emerald-100">
+                        <span
+                          className={`h-2 w-2 shrink-0 rounded-full ${
+                            countdown.isLive ? 'animate-pulse bg-emerald-300' : 'bg-sky-300'
+                          }`}
+                        />
+                        {countdown.label}
                       </span>
-                    )}
+
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-bold text-sky-100">
+                        {badge.label}
+                      </span>
+                    </div>
+
+                    {/* Row 2 (mobile): Full-width title */}
+                    <div className="text-sm font-extrabold leading-snug text-white lg:truncate">
+                      {nextUpEvent.title}
+                    </div>
+
+                    {/* Row 3 (mobile): Date · Time · Room */}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-sky-100/95">
+                        <Clock3 size={13} className="shrink-0" />
+                        {formatDateVN(nextUpEvent.date)}
+                        {nextUpEvent.time
+                          ? ` · ${nextUpEvent.time}${nextUpEvent.endTime ? `–${nextUpEvent.endTime}` : ''}`
+                          : ''}
+                      </span>
+
+                      {nextUpEvent.location && (
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-bold text-amber-200">
+                          <MapPin size={13} className="shrink-0" />
+                          Phòng {nextUpEvent.location}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
-                    {nextUpEvent.gcalLink && (
-                      <a
-                        href={nextUpEvent.gcalLink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hero-frosted-btn !px-3 !py-1"
+                  {/* Full-width split action bar on mobile, compact right group on desktop */}
+                  <div className="flex w-full shrink-0 items-center justify-between gap-2 border-t border-white/15 pt-2.5 lg:w-auto lg:justify-end lg:border-t-0 lg:pt-0">
+                    <div className="flex items-center gap-2">
+                      {nextUpEvent.gcalLink && (
+                        <a
+                          href={nextUpEvent.gcalLink}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="hero-frosted-btn !px-3 !py-1.5"
+                        >
+                          GCal
+                          <ArrowUpRight size={12} />
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onJumpToTab('calendar')}
+                        className="hero-frosted-btn !px-3 !py-1.5"
                       >
-                        GCal
-                        <ArrowUpRight size={12} />
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onJumpToTab('calendar')}
-                      className="hero-frosted-btn !px-3 !py-1"
-                    >
-                      TKB tuần
-                    </button>
+                        TKB tuần
+                      </button>
+                    </div>
 
                     {nextUpCount > 1 && (
                       <div className="flex items-center gap-1 pl-1">
