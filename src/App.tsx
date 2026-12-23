@@ -64,6 +64,7 @@ export default function App() {
   const [viewingArchiveId, setViewingArchiveId] = useState<string | null>(null);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [calendarOpenAdd, setCalendarOpenAdd] = useState(false);
+  const [calendarOpenAI, setCalendarOpenAI] = useState(false);
 
   const [pomoExpanded, setPomoExpanded] = useState(false);
   const [pomoLessonId, setPomoLessonId] = useState('');
@@ -530,11 +531,27 @@ export default function App() {
       updateState((prev) => ({ ...prev, events: prev.events.filter((e) => e.id !== id) }));
       const url = latestStateRef.current.sync.appsScriptUrl.trim();
       if (target?.gcalEventId && url) {
-        void deleteCalendarEventViaAppsScript(url, target.gcalEventId);
+        void deleteCalendarEventViaAppsScript(url, target.gcalEventId, target.date);
         showToast('Đã xóa lịch trên web & Google Calendar');
       } else {
         showToast('Đã xóa lịch sự kiện');
       }
+    },
+    [guardWritable, updateState, showToast]
+  );
+
+  const handleApplyAIEvents = useCallback(
+    (nextEvents: StudyEvent[], message: string) => {
+      if (!guardWritable()) return;
+      updateState((prev) => ({
+        ...prev,
+        events: nextEvents,
+        sync: {
+          ...prev.sync,
+          lastCalendarSyncedAt: new Date().toISOString(),
+        },
+      }));
+      showToast(message);
     },
     [guardWritable, updateState, showToast]
   );
@@ -942,7 +959,10 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     setActiveTab(item.id);
-                    if (item.id !== 'calendar') setCalendarOpenAdd(false);
+                    if (item.id !== 'calendar') {
+                      setCalendarOpenAdd(false);
+                      setCalendarOpenAI(false);
+                    }
                   }}
                   className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-bold transition ${
                     active
@@ -1210,12 +1230,15 @@ export default function App() {
             lessons={displayedLessons}
             events={displayedEvents}
             subjects={subjects}
+            semesterName={displayedSemesterLabel}
             appsScriptUrl={state.sync.appsScriptUrl}
             gcalSyncing={gcalSyncing}
             lastCalendarSyncedAt={state.sync.lastCalendarSyncedAt}
             openAddEventInitially={calendarOpenAdd}
+            openAIScheduleInitially={calendarOpenAI}
             onAddEvent={handleAddEvent}
             onDeleteEvent={handleDeleteEvent}
+            onApplyAIEvents={handleApplyAIEvents}
             onSyncGCalNow={() => syncGCalNow(false)}
             onOpenSyncModal={() => setSyncOpen(true)}
             onOpenLesson={setEditingLesson}
@@ -1338,6 +1361,10 @@ export default function App() {
           onOpenSemester={() => setSemesterOpen(true)}
           onOpenSync={() => setSyncOpen(true)}
           onOpenPomodoro={() => setPomoExpanded(true)}
+          onOpenAISchedule={() => {
+            setCalendarOpenAI(true);
+            setActiveTab('calendar');
+          }}
           onClose={() => setCmdOpen(false)}
         />
       )}

@@ -9,6 +9,7 @@ import {
   Moon,
   Plus,
   Search,
+  Sparkles,
   Sun,
   Timer,
   X,
@@ -26,6 +27,7 @@ interface CommandPaletteProps {
   onOpenSemester: () => void;
   onOpenSync: () => void;
   onOpenPomodoro: () => void;
+  onOpenAISchedule: () => void;
   onClose: () => void;
 }
 
@@ -39,6 +41,7 @@ export function CommandPalette({
   onOpenSemester,
   onOpenSync,
   onOpenPomodoro,
+  onOpenAISchedule,
   onClose,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
@@ -84,6 +87,14 @@ export function CommandPalette({
       run: () => {
         onClose();
         onNavigate('checklist');
+      },
+    },
+    {
+      label: 'Cập nhật lịch học bằng AI (Lệnh / Ảnh / Sheet)',
+      icon: Sparkles,
+      run: () => {
+        onClose();
+        onOpenAISchedule();
       },
     },
     {

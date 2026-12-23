@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   BrainCircuit,
@@ -13,6 +13,7 @@ import {
   MapPin,
   Plus,
   RefreshCw,
+  Sparkles,
   TableProperties,
   Trash2,
   UserRound,
@@ -33,17 +34,21 @@ import {
   type GCalSyncResult,
 } from '@/lib/gcal';
 import { SubjectIcon } from './SubjectIcon';
+import { AIScheduleModal } from './AIScheduleModal';
 
 interface CalendarViewProps {
   lessons: Lesson[];
   events: StudyEvent[];
   subjects: string[];
+  semesterName: string;
   appsScriptUrl: string;
   gcalSyncing?: boolean;
   lastCalendarSyncedAt?: string | null;
   openAddEventInitially?: boolean;
+  openAIScheduleInitially?: boolean;
   onAddEvent: (ev: StudyEvent) => void;
   onDeleteEvent: (id: string) => void;
+  onApplyAIEvents: (events: StudyEvent[], message: string) => void;
   onSyncGCalNow: () => Promise<GCalSyncResult>;
   onOpenSyncModal: () => void;
   onOpenLesson: (lesson: Lesson) => void;
@@ -163,12 +168,15 @@ export function CalendarView({
   lessons,
   events,
   subjects,
+  semesterName,
   appsScriptUrl,
   gcalSyncing = false,
   lastCalendarSyncedAt,
   openAddEventInitially = false,
+  openAIScheduleInitially = false,
   onAddEvent,
   onDeleteEvent,
+  onApplyAIEvents,
   onSyncGCalNow,
   onOpenSyncModal,
   onOpenLesson,
@@ -183,8 +191,13 @@ export function CalendarView({
   });
   const [selectedDate, setSelectedDate] = useState(today);
   const [showAddForm, setShowAddForm] = useState(openAddEventInitially);
+  const [aiModalOpen, setAiModalOpen] = useState(openAIScheduleInitially);
   const [weekSubjectFilter, setWeekSubjectFilter] = useState<string | null>(null);
   const [mobileWeekDay, setMobileWeekDay] = useState<'all' | string>('all');
+
+  useEffect(() => {
+    if (openAIScheduleInitially) setAiModalOpen(true);
+  }, [openAIScheduleInitially]);
 
   // Google Calendar Apps Script Sync feedback
   const [syncMsg, setSyncMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -504,8 +517,18 @@ export function CalendarView({
 
             <button
               type="button"
-              onClick={() => setShowAddForm((v) => !v)}
+              onClick={() => setAiModalOpen(true)}
               className="btn-liquid-primary !px-3.5 !py-1.5 !text-xs"
+              title="Nhập lệnh tiếng Việt, dán ảnh TKB hoặc link Google Sheet để AI tự sắp xếp & cập nhật lịch"
+            >
+              <Sparkles size={14} />
+              Cập nhật lịch AI
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowAddForm((v) => !v)}
+              className="btn-liquid-glass !px-3.5 !py-1.5 !text-xs"
             >
               {showAddForm ? <X size={14} /> : <Plus size={14} />}
               {showAddForm ? 'Đóng form' : 'Thêm lịch'}
@@ -1389,6 +1412,26 @@ export function CalendarView({
             </div>
           </section>
         </div>
+      )}
+
+      {aiModalOpen && (
+        <AIScheduleModal
+          appsScriptUrl={appsScriptUrl}
+          semesterName={semesterName}
+          subjects={subjects}
+          events={events}
+          onAppliedEvents={(nextEvents, msg, focusDate) => {
+            onApplyAIEvents(nextEvents, msg);
+            setSyncMsg({ ok: true, text: msg });
+            if (focusDate && /^\d{4}-\d{2}-\d{2}$/.test(focusDate)) {
+              setWeekMonday(getMondayOfISO(focusDate));
+              setSelectedDate(focusDate);
+              setMobileWeekDay('all');
+            }
+          }}
+          onOpenSyncModal={onOpenSyncModal}
+          onClose={() => setAiModalOpen(false)}
+        />
       )}
     </div>
   );

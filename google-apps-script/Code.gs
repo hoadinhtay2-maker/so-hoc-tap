@@ -450,12 +450,10 @@ function handleGoogleCalendarSync(localEvents) {
   };
 }
 
-function handleGoogleCalendarDelete(gcalEventId) {
+function handleGoogleCalendarDelete(gcalEventId, originalDateISO) {
   if (!gcalEventId) return { ok: false, error: 'Missing gcalEventId' };
   const cal = CalendarApp.getDefaultCalendar();
-  const idWithDomain = gcalEventId.indexOf('@') > -1 ? gcalEventId : gcalEventId + '@google.com';
-  let ev = cal.getEventById(idWithDomain);
-  if (!ev) ev = cal.getEventById(gcalEventId);
+  const ev = findCalendarEventInstance(cal, gcalEventId, originalDateISO);
   if (ev) {
     ev.deleteEvent();
     return { ok: true, deleted: true };
@@ -463,11 +461,539 @@ function handleGoogleCalendarDelete(gcalEventId) {
   return { ok: true, deleted: false };
 }
 
+function findCalendarEventInstance(cal, gcalEventId, dateISO) {
+  const cleanTarget = String(gcalEventId || '').replace(/@google\.com$/, '').trim();
+  if (!cleanTarget) return null;
+
+  // Prefer date-scoped lookup first so recurring event instances only touch THAT exact day
+  if (dateISO && /^\d{4}-\d{2}-\d{2}$/.test(dateISO)) {
+    try {
+      const dayEvents = cal.getEventsForDay(new Date(dateISO + 'T12:00:00+07:00'));
+      for (let i = 0; i < dayEvents.length; i++) {
+        const cid = dayEvents[i].getId().replace(/@google\.com$/, '');
+        if (cid === cleanTarget) return dayEvents[i];
+      }
+    } catch (e) {
+      // fall through to getEventById
+    }
+  }
+
+  const idWithDomain = cleanTarget.indexOf('@') > -1 ? cleanTarget : cleanTarget + '@google.com';
+  let ev = cal.getEventById(idWithDomain);
+  if (!ev) ev = cal.getEventById(cleanTarget);
+  return ev || null;
+}
+
+function buildEventDescription(ev) {
+  return [
+    ev.courseCode ? 'Mã HP: ' + ev.courseCode : '',
+    ev.period ? 'Tiết: ' + ev.period : '',
+    ev.location ? 'Phòng: ' + ev.location : '',
+    ev.instructor ? 'GV: ' + ev.instructor : '',
+    ev.note || '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function parseEventStartEndDates(ev) {
+  const startTime = ev.time && /^\d{2}:\d{2}$/.test(ev.time) ? ev.time : '07:30';
+  let endTime = ev.endTime && /^\d{2}:\d{2}$/.test(ev.endTime) ? ev.endTime : '';
+  if (!endTime) {
+    const parts = startTime.split(':');
+    const nextH = Math.min(23, Number(parts[0] || 7) + 1);
+    endTime = String(nextH).padStart(2, '0') + ':' + (parts[1] || '30');
+  }
+  const startObj = new Date(ev.date + 'T' + startTime + ':00+07:00');
+  let endObj = new Date(ev.date + 'T' + endTime + ':00+07:00');
+  if (endObj.getTime() <= startObj.getTime()) {
+    endObj = new Date(startObj.getTime() + 60 * 60000);
+  }
+  return { startTime: startTime, endTime: endTime, startObj: startObj, endObj: endObj };
+}
+
+/* ===== AI Schedule Assistant (Gemini API + External Google Sheet Reader + GCal Batch Apply) ===== */
+
+function getGeminiApiKey() {
+  return String(PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY') || '').trim();
+}
+
+function handleAIStatus() {
+  const key = getGeminiApiKey();
+  return {
+    ok: true,
+    configured: Boolean(key),
+    model: 'gemini-2.5-flash',
+    version: 3,
+  };
+}
+
+function handleAISetKey(rawKey) {
+  const clean = String(rawKey || '').trim();
+  if (!clean) {
+    PropertiesService.getScriptProperties().deleteProperty('GEMINI_API_KEY');
+    return { ok: true, configured: false, message: 'Đã xóa Gemini API Key khỏi Apps Script.' };
+  }
+  if (clean.length < 20) {
+    return { ok: false, error: 'Gemini API Key có vẻ chưa hợp lệ (quá ngắn).' };
+  }
+  PropertiesService.getScriptProperties().setProperty('GEMINI_API_KEY', clean);
+  return {
+    ok: true,
+    configured: true,
+    message: 'Đã lưu Gemini API Key an toàn trong Script Properties (dùng chung mọi thiết bị).',
+  };
+}
+
+function extractSheetUrlInfo(rawSheetUrl, promptText) {
+  const combined = String(rawSheetUrl || '') + '\n' + String(promptText || '');
+  const idMatch = combined.match(/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/i);
+  if (!idMatch) return null;
+  const gidMatch = combined.match(/[?&#]gid=(\d+)/i);
+  return {
+    spreadsheetId: idMatch[1],
+    gid: gidMatch ? Number(gidMatch[1]) : null,
+  };
+}
+
+function readExternalSheetContext(rawSheetUrl, promptText) {
+  const info = extractSheetUrlInfo(rawSheetUrl, promptText);
+  if (!info) return null;
+
+  try {
+    const ss = SpreadsheetApp.openById(info.spreadsheetId);
+    const allSheets = ss.getSheets();
+    let targetSheet = null;
+
+    if (info.gid !== null) {
+      for (let i = 0; i < allSheets.length; i++) {
+        if (allSheets[i].getSheetId() === info.gid) {
+          targetSheet = allSheets[i];
+          break;
+        }
+      }
+    }
+
+    if (!targetSheet && promptText) {
+      const lowerPrompt = String(promptText).toLowerCase();
+      for (let i = 0; i < allSheets.length; i++) {
+        const name = allSheets[i].getName().toLowerCase();
+        if (name.length >= 3 && lowerPrompt.indexOf(name) > -1) {
+          targetSheet = allSheets[i];
+          break;
+        }
+      }
+    }
+
+    if (!targetSheet) targetSheet = allSheets[0];
+    if (!targetSheet) return { error: 'Không tìm thấy tab nào trong Google Sheet.' };
+
+    const maxRows = Math.min(targetSheet.getLastRow(), 220);
+    const maxCols = Math.min(targetSheet.getLastColumn(), 16);
+    if (maxRows < 1 || maxCols < 1) {
+      return {
+        sheetName: ss.getName(),
+        tabName: targetSheet.getName(),
+        rowCount: 0,
+        text: '(Tab trống)',
+      };
+    }
+
+    const values = targetSheet.getRange(1, 1, maxRows, maxCols).getDisplayValues();
+    const lines = [];
+    let totalChars = 0;
+    const CHAR_CAP = 26000;
+
+    for (let r = 0; r < values.length; r++) {
+      const cleanedRow = values[r].map((cell) => String(cell || '').replace(/\s+/g, ' ').trim());
+      const nonEmpty = cleanedRow.some((c) => c.length > 0);
+      if (!nonEmpty) continue;
+      // Trim trailing empty cells
+      while (cleanedRow.length > 0 && cleanedRow[cleanedRow.length - 1] === '') {
+        cleanedRow.pop();
+      }
+      const line = 'R' + (r + 1) + ': ' + cleanedRow.join(' | ');
+      if (totalChars + line.length > CHAR_CAP) break;
+      lines.push(line);
+      totalChars += line.length + 1;
+    }
+
+    return {
+      sheetName: ss.getName(),
+      tabName: targetSheet.getName(),
+      rowCount: lines.length,
+      text: lines.join('\n'),
+    };
+  } catch (err) {
+    return {
+      error:
+        'Không đọc được Google Sheet ngoài (' +
+        String(err) +
+        '). Hãy kiểm tra quyền xem của tài khoản Google của bạn trên file Sheet đó.',
+    };
+  }
+}
+
+function callGeminiJSON(apiKey, parts) {
+  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  let lastError = 'Không gọi được Gemini API.';
+
+  for (let m = 0; m < models.length; m++) {
+    const model = models[m];
+    const endpoint =
+      'https://generativelanguage.googleapis.com/v1beta/models/' +
+      model +
+      ':generateContent?key=' +
+      encodeURIComponent(apiKey);
+
+    const reqPayload = {
+      contents: [{ role: 'user', parts: parts }],
+      generationConfig: {
+        temperature: 0.15,
+        responseMimeType: 'application/json',
+      },
+    };
+
+    const res = UrlFetchApp.fetch(endpoint, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify(reqPayload),
+      muteHttpExceptions: true,
+    });
+
+    const code = res.getResponseCode();
+    const bodyText = res.getContentText();
+    if (code === 404 && m < models.length - 1) {
+      lastError = 'Model ' + model + ' không khả dụng, thử fallback.';
+      continue;
+    }
+    if (code < 200 || code >= 300) {
+      let msg = 'HTTP ' + code;
+      try {
+        const errJson = JSON.parse(bodyText);
+        if (errJson && errJson.error && errJson.error.message) {
+          msg = errJson.error.message;
+        }
+      } catch (e) {}
+      return { ok: false, error: 'Lỗi Gemini API (' + model + '): ' + msg };
+    }
+
+    try {
+      const parsedRes = JSON.parse(bodyText);
+      const rawText =
+        parsedRes &&
+        parsedRes.candidates &&
+        parsedRes.candidates[0] &&
+        parsedRes.candidates[0].content &&
+        parsedRes.candidates[0].content.parts &&
+        parsedRes.candidates[0].content.parts[0] &&
+        parsedRes.candidates[0].content.parts[0].text
+          ? String(parsedRes.candidates[0].content.parts[0].text)
+          : '';
+      const cleaned = rawText
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/```\s*$/i, '')
+        .trim();
+      const data = JSON.parse(cleaned);
+      return { ok: true, model: model, data: data };
+    } catch (e) {
+      lastError = 'Không đọc được JSON trả về từ Gemini: ' + String(e);
+    }
+  }
+
+  return { ok: false, error: lastError };
+}
+
+function handleAISchedulePlan(body) {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
+    return {
+      ok: false,
+      needsApiKey: true,
+      error: 'Chưa cài đặt Gemini API Key trong Apps Script. Hãy nhập khóa miễn phí từ Google AI Studio.',
+    };
+  }
+
+  const promptText = String(body.prompt || '').trim();
+  const hasImage = Boolean(body.imageBase64);
+  const rawSheetUrl = String(body.sheetUrl || '').trim();
+  if (!promptText && !hasImage && !rawSheetUrl) {
+    return { ok: false, error: 'Hãy nhập yêu cầu, đính kèm ảnh TKB hoặc dán link Google Sheet.' };
+  }
+
+  const tz = 'Asia/Ho_Chi_Minh';
+  const now = new Date();
+  const todayStr = Utilities.formatDate(now, tz, 'yyyy-MM-dd');
+  const dayNames = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+  const weekdayStr = dayNames[Number(Utilities.formatDate(now, tz, 'u')) % 7];
+
+  const sheetCtx = readExternalSheetContext(rawSheetUrl, promptText);
+  if (sheetCtx && sheetCtx.error) {
+    return { ok: false, error: sheetCtx.error };
+  }
+
+  const existingEvents = Array.isArray(body.events) ? body.events.slice(0, 160) : [];
+  const compactEvents = existingEvents.map((ev) => ({
+    id: ev.id,
+    title: ev.title,
+    subject: ev.subject,
+    date: ev.date,
+    time: ev.time || '',
+    endTime: ev.endTime || '',
+    location: ev.location || '',
+    period: ev.period || '',
+    instructor: ev.instructor || '',
+    courseCode: ev.courseCode || '',
+    kind: ev.kind || 'class',
+    note: ev.note || '',
+  }));
+
+  const subjectsHint = Array.isArray(body.subjects) ? body.subjects.join(', ') : '';
+  const semesterHint = String(body.semesterName || 'Năm 3 · Học kỳ II');
+
+  const systemText = [
+    'Bạn là trợ lý AI chuyên quản lý thời khóa biểu cho sinh viên Y khoa Việt Nam.',
+    'Hôm nay là: ' + weekdayStr + ', ngày ' + todayStr + ' (múi giờ Asia/Ho_Chi_Minh).',
+    'Học kỳ hiện tại: ' + semesterHint + '. Lớp mặc định của sinh viên: Y-I2 K50 (mã lớp 245301I2).',
+    subjectsHint ? 'Các môn học hiện có: ' + subjectsHint : '',
+    'Quy đổi tiết học chuẩn:',
+    '- Tiết 1-2: 07:30 đến 09:10 (Sáng)',
+    '- Tiết 3-4: 09:30 đến 11:10 (Sáng)',
+    '- Tiết 1-4: 07:30 đến 11:10 (Sáng)',
+    '- Tiết 5-6: 13:30 đến 15:10 (Chiều)',
+    '- Tiết 7-8: 15:30 đến 17:10 (Chiều)',
+    '- Tiết 5-8: 13:30 đến 17:10 (Chiều)',
+    '- Tối: 18:00 đến 20:00',
+    '',
+    'NHIỆM VỤ: Dựa trên yêu cầu của sinh viên, lịch hiện có bên dưới (và ảnh chụp TKB hoặc dữ liệu Google Sheet nếu có), hãy trả về DUY NHẤT một đối tượng JSON đúng cấu trúc sau:',
+    '{',
+    '  "summary": "Tóm tắt ngắn gọn tiếng Việt những thay đổi đã lên kế hoạch",',
+    '  "warnings": ["Cảnh báo nếu có trùng giờ, thiếu thông tin hoặc giả định cần lưu ý"],',
+    '  "operations": [',
+    '    {',
+    '      "op": "add" | "update" | "delete",',
+    '      "targetId": "BẮT BUỘC điền chính xác id từ danh sách LỊCH HIỆN CÓ nếu op là update hoặc delete",',
+    '      "reason": "Giải thích ngắn gọn lý do",',
+    '      "event": {',
+    '        "title": "Tên buổi học ngắn gọn, rõ bài học",',
+    '        "subject": "Tên môn học (vd: LT. Phụ sản I, Huyết học cơ sở...)",',
+    '        "date": "YYYY-MM-DD",',
+    '        "time": "HH:MM",',
+    '        "endTime": "HH:MM",',
+    '        "location": "Phòng học (vd: 09.KT, 03.RD)",',
+    '        "period": "vd: Tiết 5 - 6 (Chiều)",',
+    '        "instructor": "Giảng viên",',
+    '        "courseCode": "Mã học phần nếu biết",',
+    '        "kind": "class" | "exam" | "practical" | "deadline" | "review",',
+    '        "note": "Ghi chú thêm nếu có"',
+    '      }',
+    '    }',
+    '  ]',
+    '}',
+    '',
+    'QUY TẮC NGHIÊM NGẶT:',
+    '1. Nếu dữ liệu Google Sheet có nhiều lớp, tự động lọc đúng lớp Y-I2 K50 (trừ khi sinh viên yêu cầu lớp khác).',
+    '2. Nếu buổi học đã có trong LỊCH HIỆN CÓ (cùng môn cùng ngày/giờ), dùng "update" kèm đúng "targetId" thay vì "add" để tránh tạo trùng lặp.',
+    '3. Chỉ xuất các thao tác thực sự có thay đổi; không tạo "update" vô nghĩa nếu mọi trường đã khớp.',
+    '4. Với "delete", chỉ cần "op", "targetId" và "reason".',
+    '5. Luôn dùng định dạng ngày YYYY-MM-DD và giờ 24h HH:MM.',
+    '',
+    'LỊCH HIỆN CÓ (JSON):',
+    JSON.stringify(compactEvents),
+  ];
+
+  if (sheetCtx && sheetCtx.text) {
+    systemText.push(
+      '',
+      'DỮ LIỆU TỪ GOOGLE SHEET "' + sheetCtx.sheetName + '" (Tab: "' + sheetCtx.tabName + '"):',
+      sheetCtx.text
+    );
+  }
+
+  systemText.push(
+    '',
+    'YÊU CẦU CỦA SINH VIÊN:',
+    promptText || 'Hãy đọc toàn bộ lịch học trong ảnh/sheet đính kèm và lập kế hoạch cập nhật vào thời khóa biểu.'
+  );
+
+  const parts = [{ text: systemText.join('\n') }];
+  if (hasImage) {
+    parts.push({
+      inline_data: {
+        mime_type: String(body.imageMimeType || 'image/jpeg'),
+        data: String(body.imageBase64),
+      },
+    });
+  }
+
+  const aiRes = callGeminiJSON(apiKey, parts);
+  if (!aiRes.ok) {
+    return { ok: false, error: aiRes.error };
+  }
+
+  const rawPlan = aiRes.data || {};
+  const validKinds = { class: true, exam: true, practical: true, deadline: true, review: true };
+  const rawOps = Array.isArray(rawPlan.operations) ? rawPlan.operations : [];
+  const cleanOps = [];
+
+  rawOps.forEach((item) => {
+    if (!item || typeof item !== 'object') return;
+    const op = item.op === 'add' || item.op === 'update' || item.op === 'delete' ? item.op : null;
+    if (!op) return;
+    if ((op === 'update' || op === 'delete') && !item.targetId) return;
+
+    if (op === 'delete') {
+      cleanOps.push({
+        op: 'delete',
+        targetId: String(item.targetId),
+        reason: String(item.reason || 'Xóa theo yêu cầu'),
+      });
+      return;
+    }
+
+    const ev = item.event || {};
+    if (!ev.date || !/^\d{4}-\d{2}-\d{2}$/.test(String(ev.date))) return;
+    const title = String(ev.title || ev.subject || 'Buổi học').trim();
+    const kind = validKinds[ev.kind] ? ev.kind : inferEventKind(title, String(ev.note || ''));
+    cleanOps.push({
+      op: op,
+      targetId: item.targetId ? String(item.targetId) : undefined,
+      reason: String(item.reason || (op === 'add' ? 'Thêm buổi mới' : 'Cập nhật thông tin')),
+      event: {
+        title: title,
+        subject: String(ev.subject || inferSubjectFromTitle(title)).trim(),
+        date: String(ev.date).trim(),
+        time: ev.time && /^\d{2}:\d{2}$/.test(String(ev.time)) ? String(ev.time) : '07:30',
+        endTime: ev.endTime && /^\d{2}:\d{2}$/.test(String(ev.endTime)) ? String(ev.endTime) : '',
+        location: String(ev.location || '').trim(),
+        period: String(ev.period || '').trim(),
+        instructor: String(ev.instructor || '').trim(),
+        courseCode: String(ev.courseCode || '').trim(),
+        kind: kind,
+        note: String(ev.note || '').trim(),
+      },
+    });
+  });
+
+  return {
+    ok: true,
+    model: aiRes.model,
+    sheetUsed: sheetCtx && sheetCtx.tabName ? sheetCtx.sheetName + ' · ' + sheetCtx.tabName : null,
+    summary: String(rawPlan.summary || 'Đã phân tích xong yêu cầu lịch học.'),
+    warnings: Array.isArray(rawPlan.warnings) ? rawPlan.warnings.map(String) : [],
+    operations: cleanOps,
+  };
+}
+
+function handleGoogleCalendarApplyOps(body) {
+  const cal = CalendarApp.getDefaultCalendar();
+  const ops = Array.isArray(body.ops) ? body.ops : [];
+  let events = Array.isArray(body.events) ? body.events.slice() : [];
+
+  let added = 0;
+  let updated = 0;
+  let deleted = 0;
+
+  ops.forEach((opItem) => {
+    if (!opItem || !opItem.op) return;
+
+    if (opItem.op === 'delete' && opItem.targetId) {
+      const idx = events.findIndex((e) => e && e.id === opItem.targetId);
+      if (idx >= 0) {
+        const target = events[idx];
+        if (target.gcalEventId) {
+          const gEv = findCalendarEventInstance(cal, target.gcalEventId, target.date);
+          if (gEv) gEv.deleteEvent();
+        }
+        events.splice(idx, 1);
+        deleted += 1;
+      }
+      return;
+    }
+
+    if (opItem.op === 'update' && opItem.targetId && opItem.event) {
+      const idx = events.findIndex((e) => e && e.id === opItem.targetId);
+      if (idx < 0) return;
+      const oldEv = events[idx];
+      const merged = Object.assign({}, oldEv, opItem.event, { id: oldEv.id });
+      const dt = parseEventStartEndDates(merged);
+      merged.time = dt.startTime;
+      merged.endTime = dt.endTime;
+      const desc = buildEventDescription(merged);
+
+      let gEv = oldEv.gcalEventId
+        ? findCalendarEventInstance(cal, oldEv.gcalEventId, oldEv.date)
+        : null;
+      if (gEv) {
+        gEv.setTitle(merged.title);
+        gEv.setTime(dt.startObj, dt.endObj);
+        gEv.setLocation(merged.location || '');
+        gEv.setDescription(desc);
+        merged.gcalLink =
+          'https://calendar.google.com/calendar/u/0/r/day/' + merged.date.replace(/-/g, '/');
+      } else {
+        const created = cal.createEvent(merged.title, dt.startObj, dt.endObj, {
+          location: merged.location || '',
+          description: desc,
+        });
+        merged.gcalEventId = created.getId().replace(/@google\.com$/, '');
+        merged.gcalLink =
+          'https://calendar.google.com/calendar/u/0/r/day/' + merged.date.replace(/-/g, '/');
+      }
+      events[idx] = merged;
+      updated += 1;
+      return;
+    }
+
+    if (opItem.op === 'add' && opItem.event && opItem.event.date) {
+      const newEv = Object.assign(
+        {
+          id: 'ai-' + Utilities.getUuid(),
+          kind: 'class',
+        },
+        opItem.event
+      );
+      const dt = parseEventStartEndDates(newEv);
+      newEv.time = dt.startTime;
+      newEv.endTime = dt.endTime;
+      const desc = buildEventDescription(newEv);
+      const created = cal.createEvent(newEv.title, dt.startObj, dt.endObj, {
+        location: newEv.location || '',
+        description: desc,
+      });
+      newEv.gcalEventId = created.getId().replace(/@google\.com$/, '');
+      newEv.gcalLink =
+        'https://calendar.google.com/calendar/u/0/r/day/' + newEv.date.replace(/-/g, '/');
+      events.push(newEv);
+      added += 1;
+    }
+  });
+
+  events.sort((a, b) => {
+    const d = String(a.date || '').localeCompare(String(b.date || ''));
+    if (d !== 0) return d;
+    return String(a.time || '00:00').localeCompare(String(b.time || '00:00'));
+  });
+
+  return {
+    ok: true,
+    added: added,
+    updated: updated,
+    deleted: deleted,
+    syncedAt: new Date().toISOString(),
+    events: events,
+  };
+}
+
 function doGet(e) {
   try {
     const action = e && e.parameter ? e.parameter.action : '';
     if (action === 'gcal_pull') {
       return jsonOut(handleGoogleCalendarSync([]));
+    }
+    if (action === 'ai_status') {
+      return jsonOut(handleAIStatus());
     }
     const ss = getTargetSpreadsheet();
     const lessons = readLessonsFromSheet(ss);
@@ -498,7 +1024,19 @@ function doPost(e) {
       return jsonOut(handleGoogleCalendarSync(body.events));
     }
     if (body.action === 'gcal_delete') {
-      return jsonOut(handleGoogleCalendarDelete(body.gcalEventId));
+      return jsonOut(handleGoogleCalendarDelete(body.gcalEventId, body.date));
+    }
+    if (body.action === 'ai_status') {
+      return jsonOut(handleAIStatus());
+    }
+    if (body.action === 'ai_set_key') {
+      return jsonOut(handleAISetKey(body.apiKey));
+    }
+    if (body.action === 'ai_schedule_plan') {
+      return jsonOut(handleAISchedulePlan(body));
+    }
+    if (body.action === 'gcal_apply_ops') {
+      return jsonOut(handleGoogleCalendarApplyOps(body));
     }
 
     const ss = getTargetSpreadsheet();

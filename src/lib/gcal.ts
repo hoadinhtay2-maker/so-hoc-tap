@@ -172,7 +172,8 @@ export async function syncCalendarViaAppsScript(
 
 export async function deleteCalendarEventViaAppsScript(
   appsScriptUrl: string,
-  gcalEventId: string
+  gcalEventId: string,
+  date?: string
 ): Promise<boolean> {
   const cleanUrl = appsScriptUrl.trim();
   if (!cleanUrl || !cleanUrl.startsWith('https://') || !gcalEventId) return false;
@@ -184,6 +185,7 @@ export async function deleteCalendarEventViaAppsScript(
       body: JSON.stringify({
         action: 'gcal_delete',
         gcalEventId,
+        date,
       }),
     });
     if (!res.ok) return false;
