@@ -520,11 +520,12 @@ function getGeminiApiKey() {
 
 function handleAIStatus() {
   const key = getGeminiApiKey();
+  const cachedModel = CacheService.getScriptCache().get('GEMINI_ACTIVE_MODEL') || 'gemini-3.8-flash';
   return {
     ok: true,
     configured: Boolean(key),
-    model: 'gemini-2.5-flash',
-    version: 3,
+    model: cachedModel,
+    version: 4,
   };
 }
 
@@ -634,8 +635,89 @@ function readExternalSheetContext(rawSheetUrl, promptText) {
   }
 }
 
+function discoverBestGeminiModels(apiKey) {
+  const fallbackList = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
+  try {
+    const res = UrlFetchApp.fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey),
+      { method: 'get', muteHttpExceptions: true }
+    );
+    if (res.getResponseCode() !== 200) return fallbackList;
+    const json = JSON.parse(res.getContentText());
+    const models = Array.isArray(json.models) ? json.models : [];
+    const candidates = [];
+
+    models.forEach((m) => {
+      if (!m || !m.name) return;
+      const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+      if (methods.indexOf('generateContent') === -1) return;
+      const shortName = String(m.name).replace(/^models\//, '');
+      const lower = shortName.toLowerCase();
+      if (lower.indexOf('gemini') === -1) return;
+      if (
+        lower.indexOf('embed') > -1 ||
+        lower.indexOf('tts') > -1 ||
+        lower.indexOf('audio') > -1 ||
+        lower.indexOf('image') > -1 ||
+        lower.indexOf('vision') > -1 ||
+        lower.indexOf('thinking') > -1 ||
+        lower.indexOf('robotics') > -1 ||
+        lower.indexOf('computer') > -1
+      ) {
+        return;
+      }
+      // Score: prefer flash (fast + free tier), higher version numbers, stable over exp/preview, non-lite over lite
+      let score = 0;
+      if (lower.indexOf('flash') > -1) score += 1000;
+      if (lower.indexOf('lite') === -1) score += 80;
+      if (lower.indexOf('exp') === -1 && lower.indexOf('preview') === -1) score += 40;
+      const verMatch = lower.match(/gemini-(\d+)(?:\.(\d+))?/);
+      if (verMatch) {
+        score += Number(verMatch[1]) * 100 + Number(verMatch[2] || 0) * 10;
+      }
+      if (lower === 'gemini-flash-latest') score += 500;
+      candidates.push({ name: shortName, score: score });
+    });
+
+    candidates.sort((a, b) => b.score - a.score);
+    const ordered = [];
+    const seen = {};
+    // Always try gemini-3.8-flash first if present, then top discovered candidates
+    candidates.forEach((c) => {
+      if (!seen[c.name]) {
+        seen[c.name] = true;
+        ordered.push(c.name);
+      }
+    });
+    fallbackList.forEach((name) => {
+      if (!seen[name]) {
+        seen[name] = true;
+        ordered.push(name);
+      }
+    });
+    return ordered.slice(0, 6);
+  } catch (e) {
+    return fallbackList;
+  }
+}
+
 function callGeminiJSON(apiKey, parts) {
-  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get('GEMINI_ACTIVE_MODEL');
+  const models = [];
+  const seen = {};
+  const pushModel = (m) => {
+    if (m && !seen[m]) {
+      seen[m] = true;
+      models.push(m);
+    }
+  };
+
+  if (cached) pushModel(cached);
+  pushModel('gemini-3.8-flash');
+  pushModel('gemini-flash-latest');
+
+  let discovered = false;
   let lastError = 'Không gọi được Gemini API.';
 
   for (let m = 0; m < models.length; m++) {
@@ -663,10 +745,6 @@ function callGeminiJSON(apiKey, parts) {
 
     const code = res.getResponseCode();
     const bodyText = res.getContentText();
-    if (code === 404 && m < models.length - 1) {
-      lastError = 'Model ' + model + ' không khả dụng, thử fallback.';
-      continue;
-    }
     if (code < 200 || code >= 300) {
       let msg = 'HTTP ' + code;
       try {
@@ -675,7 +753,20 @@ function callGeminiJSON(apiKey, parts) {
           msg = errJson.error.message;
         }
       } catch (e) {}
-      return { ok: false, error: 'Lỗi Gemini API (' + model + '): ' + msg };
+      lastError = 'Lỗi Gemini API (' + model + '): ' + msg;
+
+      // If model not found / deprecated / retired, auto-discover live models once and continue trying
+      if (
+        code === 404 ||
+        (code === 400 && /no longer available|not found|deprecated|not supported/i.test(msg))
+      ) {
+        if (!discovered) {
+          discovered = true;
+          discoverBestGeminiModels(apiKey).forEach(pushModel);
+        }
+        continue;
+      }
+      return { ok: false, error: lastError };
     }
 
     try {
@@ -696,6 +787,7 @@ function callGeminiJSON(apiKey, parts) {
         .replace(/```\s*$/i, '')
         .trim();
       const data = JSON.parse(cleaned);
+      cache.put('GEMINI_ACTIVE_MODEL', model, 21600);
       return { ok: true, model: model, data: data };
     } catch (e) {
       lastError = 'Không đọc được JSON trả về từ Gemini: ' + String(e);
