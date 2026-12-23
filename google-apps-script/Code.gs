@@ -525,7 +525,7 @@ function handleAIStatus() {
     ok: true,
     configured: Boolean(key),
     model: cachedModel,
-    version: 4,
+    version: 5,
   };
 }
 
@@ -715,6 +715,7 @@ function callGeminiJSON(apiKey, parts) {
 
   if (cached) pushModel(cached);
   pushModel('gemini-3.8-flash');
+  pushModel('gemini-flash-lite-latest');
   pushModel('gemini-flash-latest');
 
   let discovered = false;
@@ -728,23 +729,50 @@ function callGeminiJSON(apiKey, parts) {
       ':generateContent?key=' +
       encodeURIComponent(apiKey);
 
-    const reqPayload = {
-      contents: [{ role: 'user', parts: parts }],
-      generationConfig: {
-        temperature: 0.15,
-        responseMimeType: 'application/json',
-      },
+    // Keep thinking minimal for ultra-fast 2-4s JSON responses; retry cleanly without thinkingConfig if a model rejects it
+    const genCfg = {
+      temperature: 0.1,
+      maxOutputTokens: 2048,
+      responseMimeType: 'application/json',
+      thinkingConfig: { thinkingBudget: 0 },
     };
 
-    const res = UrlFetchApp.fetch(endpoint, {
+    let res = UrlFetchApp.fetch(endpoint, {
       method: 'post',
       contentType: 'application/json',
-      payload: JSON.stringify(reqPayload),
+      payload: JSON.stringify({
+        contents: [{ role: 'user', parts: parts }],
+        generationConfig: genCfg,
+      }),
       muteHttpExceptions: true,
     });
 
-    const code = res.getResponseCode();
-    const bodyText = res.getContentText();
+    let code = res.getResponseCode();
+    let bodyText = res.getContentText();
+
+    // Some models (e.g. Gemini 3.x using thinkingLevel or models without thinkingBudget=0) return 400 on thinkingConfig
+    if (code === 400 && /thinking|budget|unknown name/i.test(bodyText)) {
+      const retryCfg = {
+        temperature: 0.1,
+        maxOutputTokens: 2048,
+        responseMimeType: 'application/json',
+      };
+      if (/thinkingLevel/i.test(bodyText)) {
+        retryCfg.thinkingConfig = { thinkingLevel: 'MINIMAL' };
+      }
+      res = UrlFetchApp.fetch(endpoint, {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify({
+          contents: [{ role: 'user', parts: parts }],
+          generationConfig: retryCfg,
+        }),
+        muteHttpExceptions: true,
+      });
+      code = res.getResponseCode();
+      bodyText = res.getContentText();
+    }
+
     if (code < 200 || code >= 300) {
       let msg = 'HTTP ' + code;
       try {
@@ -755,11 +783,17 @@ function callGeminiJSON(apiKey, parts) {
       } catch (e) {}
       lastError = 'Lỗi Gemini API (' + model + '): ' + msg;
 
-      // If model not found / deprecated / retired, auto-discover live models once and continue trying
+      // Auto-discover & switch to another fast available model on 404, deprecated 400, 503 high demand, or 429 rate limit
       if (
         code === 404 ||
+        code === 503 ||
+        code === 429 ||
+        code === 500 ||
         (code === 400 && /no longer available|not found|deprecated|not supported/i.test(msg))
       ) {
+        if (cached && model === cached) {
+          cache.remove('GEMINI_ACTIVE_MODEL');
+        }
         if (!discovered) {
           discovered = true;
           discoverBestGeminiModels(apiKey).forEach(pushModel);
@@ -825,21 +859,18 @@ function handleAISchedulePlan(body) {
     return { ok: false, error: sheetCtx.error };
   }
 
-  const existingEvents = Array.isArray(body.events) ? body.events.slice(0, 160) : [];
-  const compactEvents = existingEvents.map((ev) => ({
-    id: ev.id,
-    title: ev.title,
-    subject: ev.subject,
-    date: ev.date,
-    time: ev.time || '',
-    endTime: ev.endTime || '',
-    location: ev.location || '',
-    period: ev.period || '',
-    instructor: ev.instructor || '',
-    courseCode: ev.courseCode || '',
-    kind: ev.kind || 'class',
-    note: ev.note || '',
-  }));
+  const existingEvents = Array.isArray(body.events) ? body.events.slice(0, 140) : [];
+  // Ultra-compact pipe lines cut input tokens by ~75% for much faster AI response
+  const compactEventLines = existingEvents.map((ev) =>
+    [
+      ev.id,
+      ev.date,
+      (ev.time || '') + (ev.endTime ? '-' + ev.endTime : ''),
+      ev.location || '-',
+      ev.title,
+      ev.instructor || '-',
+    ].join(' | ')
+  );
 
   const subjectsHint = Array.isArray(body.subjects) ? body.subjects.join(', ') : '';
   const semesterHint = String(body.semesterName || 'Năm 3 · Học kỳ II');
@@ -891,8 +922,8 @@ function handleAISchedulePlan(body) {
     '4. Với "delete", chỉ cần "op", "targetId" và "reason".',
     '5. Luôn dùng định dạng ngày YYYY-MM-DD và giờ 24h HH:MM.',
     '',
-    'LỊCH HIỆN CÓ (JSON):',
-    JSON.stringify(compactEvents),
+    'LỊCH HIỆN CÓ (định dạng: id | YYYY-MM-DD | HH:MM-HH:MM | Phòng | Tiêu đề | GV):',
+    compactEventLines.join('\n'),
   ];
 
   if (sheetCtx && sheetCtx.text) {

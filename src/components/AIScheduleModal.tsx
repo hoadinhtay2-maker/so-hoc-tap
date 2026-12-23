@@ -97,10 +97,20 @@ export function AIScheduleModal({
 
   // Plan & Diff Preview state
   const [planning, setPlanning] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
   const [applying, setApplying] = useState(false);
   const [plan, setPlan] = useState<AISchedulePlanResult | null>(null);
   const [selectedIdx, setSelectedIdx] = useState<Set<number>>(new Set());
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!planning) {
+      setElapsedSec(0);
+      return;
+    }
+    const id = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [planning]);
 
   const eventsById = useMemo(() => {
     const map = new Map<string, StudyEvent>();
@@ -536,7 +546,7 @@ export function AIScheduleModal({
                   {planning ? (
                     <>
                       <Loader2 size={15} className="animate-spin" />
-                      AI đang phân tích lịch...
+                      AI đang phân tích... ({elapsedSec}s)
                     </>
                   ) : (
                     <>

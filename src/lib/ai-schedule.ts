@@ -192,10 +192,13 @@ export async function requestAISchedulePlan(
       error: 'Hãy kết nối URL Google Apps Script trong mục Đồng bộ trước khi dùng Trợ lý lịch AI.',
     };
   }
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 45_000);
   try {
     const res = await fetch(cleanUrl, {
       method: 'POST',
       redirect: 'follow',
+      signal: controller.signal,
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'ai_schedule_plan',
@@ -219,17 +222,25 @@ export async function requestAISchedulePlan(
     }
     return {
       ok: true,
-      model: typeof json.model === 'string' ? json.model : 'gemini-2.5-flash',
+      model: typeof json.model === 'string' ? json.model : 'gemini-3.8-flash',
       sheetUsed: json.sheetUsed ? String(json.sheetUsed) : null,
       summary: String(json.summary || 'Đã phân tích xong kế hoạch cập nhật lịch.'),
       warnings: Array.isArray(json.warnings) ? json.warnings.map(String) : [],
       operations: Array.isArray(json.operations) ? json.operations : [],
     };
   } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      return {
+        ok: false,
+        error: 'Máy chủ Gemini phản hồi quá lâu (>45s). Bạn bấm thử lại để tự chuyển sang model nhanh hơn nhé.',
+      };
+    }
     return {
       ok: false,
       error: `Lỗi kết nối Apps Script: ${err instanceof Error ? err.message : 'Lỗi mạng'}`,
     };
+  } finally {
+    window.clearTimeout(timeoutId);
   }
 }
 
