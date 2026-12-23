@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -261,7 +262,7 @@ export function AIScheduleModal({
   const opsList = plan?.operations || [];
   const chosenCount = selectedIdx.size;
 
-  return (
+  const modalContent = (
     <div
       className="glass-backdrop"
       onClick={() => {
@@ -812,4 +813,6 @@ export function AIScheduleModal({
       </div>
     </div>
   );
+
+  return createPortal(modalContent, document.body);
 }
