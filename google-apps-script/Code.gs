@@ -520,12 +520,12 @@ function getGeminiApiKey() {
 
 function handleAIStatus() {
   const key = getGeminiApiKey();
-  const cachedModel = CacheService.getScriptCache().get('GEMINI_ACTIVE_MODEL') || 'gemini-3.8-flash';
+  const cachedModel = CacheService.getScriptCache().get('GEMINI_ACTIVE_MODEL') || 'gemini-flash-lite-latest';
   return {
     ok: true,
     configured: Boolean(key),
     model: cachedModel,
-    version: 5,
+    version: 6,
   };
 }
 
@@ -714,8 +714,8 @@ function callGeminiJSON(apiKey, parts) {
   };
 
   if (cached) pushModel(cached);
-  pushModel('gemini-3.8-flash');
   pushModel('gemini-flash-lite-latest');
+  pushModel('gemini-3.8-flash');
   pushModel('gemini-flash-latest');
 
   let discovered = false;
@@ -729,49 +729,23 @@ function callGeminiJSON(apiKey, parts) {
       ':generateContent?key=' +
       encodeURIComponent(apiKey);
 
-    // Keep thinking minimal for ultra-fast 2-4s JSON responses; retry cleanly without thinkingConfig if a model rejects it
-    const genCfg = {
-      temperature: 0.1,
-      maxOutputTokens: 2048,
-      responseMimeType: 'application/json',
-      thinkingConfig: { thinkingBudget: 0 },
-    };
-
-    let res = UrlFetchApp.fetch(endpoint, {
+    // Universal generationConfig accepted by every Gemini Flash / Lite / 3.x model
+    const res = UrlFetchApp.fetch(endpoint, {
       method: 'post',
       contentType: 'application/json',
       payload: JSON.stringify({
         contents: [{ role: 'user', parts: parts }],
-        generationConfig: genCfg,
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 2048,
+          responseMimeType: 'application/json',
+        },
       }),
       muteHttpExceptions: true,
     });
 
-    let code = res.getResponseCode();
-    let bodyText = res.getContentText();
-
-    // Some models (e.g. Gemini 3.x using thinkingLevel or models without thinkingBudget=0) return 400 on thinkingConfig
-    if (code === 400 && /thinking|budget|unknown name/i.test(bodyText)) {
-      const retryCfg = {
-        temperature: 0.1,
-        maxOutputTokens: 2048,
-        responseMimeType: 'application/json',
-      };
-      if (/thinkingLevel/i.test(bodyText)) {
-        retryCfg.thinkingConfig = { thinkingLevel: 'MINIMAL' };
-      }
-      res = UrlFetchApp.fetch(endpoint, {
-        method: 'post',
-        contentType: 'application/json',
-        payload: JSON.stringify({
-          contents: [{ role: 'user', parts: parts }],
-          generationConfig: retryCfg,
-        }),
-        muteHttpExceptions: true,
-      });
-      code = res.getResponseCode();
-      bodyText = res.getContentText();
-    }
+    const code = res.getResponseCode();
+    const bodyText = res.getContentText();
 
     if (code < 200 || code >= 300) {
       let msg = 'HTTP ' + code;
@@ -783,14 +757,8 @@ function callGeminiJSON(apiKey, parts) {
       } catch (e) {}
       lastError = 'Lỗi Gemini API (' + model + '): ' + msg;
 
-      // Auto-discover & switch to another fast available model on 404, deprecated 400, 503 high demand, or 429 rate limit
-      if (
-        code === 404 ||
-        code === 503 ||
-        code === 429 ||
-        code === 500 ||
-        (code === 400 && /no longer available|not found|deprecated|not supported/i.test(msg))
-      ) {
+      // Immediately fail over to another live model on invalid/deprecated/busy/rate-limited responses
+      if (code === 400 || code === 404 || code === 429 || code === 500 || code === 503) {
         if (cached && model === cached) {
           cache.remove('GEMINI_ACTIVE_MODEL');
         }
@@ -829,6 +797,20 @@ function callGeminiJSON(apiKey, parts) {
   }
 
   return { ok: false, error: lastError };
+}
+
+function testGeminiConnection() {
+  const key = getGeminiApiKey();
+  if (!key) {
+    Logger.log('NO_API_KEY');
+    return;
+  }
+  const t0 = Date.now();
+  const res = callGeminiJSON(key, [
+    { text: 'Return ONLY JSON: {"ok":true,"hello":"vietnam"}' },
+  ]);
+  const ms = Date.now() - t0;
+  Logger.log('RESULT (' + ms + 'ms): ' + JSON.stringify(res));
 }
 
 function handleAISchedulePlan(body) {
